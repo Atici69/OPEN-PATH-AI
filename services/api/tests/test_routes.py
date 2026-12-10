@@ -5,6 +5,9 @@ import sqlite3
 import pytest
 from fastapi.testclient import TestClient
 
+from app.core.config import settings
+from app.modules.routes import service as route_service
+
 PASSWORD = "GucluParola123"
 
 
