@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     environment: Literal["dev", "staging", "prod"] = "dev"
     database_url: str = "sqlite+aiosqlite:///./openpath.db"
     redis_url: str = "redis://localhost:6379/0"
+    valhalla_base_url: str | None = None
     secret_key: str = DEV_SECRET
     cors_origins: list[str] = ["http://localhost:3000"]
     api_prefix: str = "/v1"
