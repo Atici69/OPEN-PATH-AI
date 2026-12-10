@@ -387,7 +387,11 @@ async def execute_plan(
         await session.execute(
             update(AgentRun)
             .where(AgentRun.id == plan_id)
-            .values(status="failed", error_code=f"agent_{error.status_code}", executed_at=datetime.now(UTC))
+            .values(
+                status="failed",
+                error_code=f"agent_{error.status_code}",
+                executed_at=datetime.now(UTC),
+            )
         )
         session.add(
             AuditLog(
@@ -405,7 +409,11 @@ async def execute_plan(
         await session.execute(
             update(AgentRun)
             .where(AgentRun.id == plan_id)
-            .values(status="failed", error_code="agent_provider_error", executed_at=datetime.now(UTC))
+            .values(
+                status="failed",
+                error_code="agent_provider_error",
+                executed_at=datetime.now(UTC),
+            )
         )
         session.add(
             AuditLog(
@@ -423,7 +431,11 @@ async def execute_plan(
         await session.execute(
             update(AgentRun)
             .where(AgentRun.id == plan_id)
-            .values(status="failed", error_code="agent_internal_error", executed_at=datetime.now(UTC))
+            .values(
+                status="failed",
+                error_code="agent_internal_error",
+                executed_at=datetime.now(UTC),
+            )
         )
         session.add(
             AuditLog(
