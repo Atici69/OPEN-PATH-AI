@@ -113,7 +113,6 @@ async def create_organization(
             )
         )
         await session.commit()
-    return MessageOut(message="Kurum personeli çıkarıldı.")
     except IntegrityError as error:
         await session.rollback()
         raise HTTPException(
@@ -233,3 +232,4 @@ async def remove_organization_member(
         )
     )
     await session.commit()
+    return MessageOut(message="Kurum personeli çıkarıldı.")
