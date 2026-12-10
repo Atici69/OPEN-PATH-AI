@@ -28,7 +28,7 @@ Aşama 1 (hesap, kimlik doğrulama ve erişilebilirlik profili), Aşama 2 (mekâ
 - E-posta doğrulama ve parola sıfırlama için gerçek e-posta sağlayıcısı henüz bağlanmadı.
 - Ajan orkestratörü/uzman ajanlar, LLM entegrasyonu, araç izin listesi ve insan onayı henüz uygulanmadı.
 - Gerçek OSM harita arayüzü, Valhalla/yol ağı, trafik ve toplu taşıma entegrasyonu yok; rota DEMO'dur.
-- Seçili hassas uçlarda Redis tabanlı dağıtık IP hız sınırı var; geliştirmede Redis yoksa bellek içi geri dönüş kullanılır, staging/üretimde Redis erişilemezse istek 503 ile durdurulur. Access-token iptal listesi ve otomatik yedekleme henüz yok; refresh-token atomik rotasyon/yeniden kullanım tespiti main'de.
+- Seçili hassas uçlarda Redis tabanlı dağıtık IP hız sınırı var; geliştirmede Redis yoksa bellek içi geri dönüş kullanılır, staging/üretimde Redis erişilemezse istek 503 ile durdurulur. Reverse proxy arkasında güvenilir istemci IP yapılandırması dağıtım öncesi yapılmalıdır. Access-token iptal listesi ve otomatik yedekleme henüz yok; refresh-token atomik rotasyon/yeniden kullanım tespiti main'de.
 - Kurum oluşturma/üyelik yönetimi, dosya yükleme güvenliği ve mobil/çevrimdışı istemci henüz yok.
 - Platform resmî erişilebilirlik sertifikası vermez. Gerçek rota sağlayıcısı ve sahadaki doğrulama olmadan güvenli/erişilebilir güzergâh garantisi verilmez.
 
