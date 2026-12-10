@@ -1,0 +1,16 @@
+# Sır taraması ayarı.
+# Test dosyalarındaki sahte parolalar ve .env.example içindeki uyarı değeri gerçek anahtar değildir.
+
+title = "OPEN PATH AI"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Test verisi ve belgelenmiş örnek değer"
+paths = ['''services/api/tests/.*''']
+regexes = [
+  '''dev-only-change-me''',
+  '''test-secret-key-not-for-production''',
+  '''GucluParola123''',
+]
