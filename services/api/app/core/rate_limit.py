@@ -1,5 +1,7 @@
 """Redis-backed atomic fixed-window rate limiting with a dev-only fallback."""
 
+# ruff: noqa: I001
+
 from __future__ import annotations
 
 from hashlib import sha256
