@@ -7,10 +7,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_session
-from app.modules.agent import service
+from app.models import AuditLog
+from app.modules.agent import llm, service
 from app.modules.agent.schemas import (
     AgentExecuteRequest,
     AgentExecutionOut,
+    AgentInterpretationOut,
+    AgentMessageRequest,
     AgentPlanOut,
     AgentPlanRequest,
     AgentRunHistoryOut,
@@ -30,6 +33,35 @@ def _to_http(error: service.AgentError) -> HTTPException:
 @router.get("/tools", response_model=list[AgentToolOut])
 async def read_tool_catalog(user: CurrentUser) -> list[AgentToolOut]:
     return service.tool_catalog()
+
+
+
+@router.post("/interpret", response_model=AgentInterpretationOut)
+async def interpret_task(
+    payload: AgentMessageRequest, user: CurrentUser, session: SessionDep
+) -> AgentInterpretationOut:
+    if not payload.model_consent_granted:
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                "Mesajınızın harici yapay zekâ sağlayıcısına gönderilmesi için açık onay gerekli."
+            ),
+        )
+    try:
+        interpretation = await llm.interpret_message(payload.message, payload.locale)
+    except llm.AgentModelError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.message) from error
+    session.add(
+        AuditLog(
+            actor_id=user.id,
+            action="agent.intent_interpreted",
+            target_type="agent_intent",
+            target_id=None,
+            meta={"locale": payload.locale, "model_backed": True},
+        )
+    )
+    await session.commit()
+    return interpretation
 
 
 @router.post("/plan", response_model=AgentPlanOut, status_code=201)

@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 AgentGoal = Literal["find_places", "plan_route", "report_barrier", "contact_provider"]
 AgentToolName = Literal[
@@ -131,3 +131,38 @@ class AgentRunHistoryOut(BaseModel):
     created_at: datetime
     executed_at: datetime | None
     result: dict[str, Any] | None
+
+
+class AgentMessageRequest(BaseModel):
+    message: str = Field(min_length=2, max_length=2000)
+    locale: Literal["tr", "en", "ar"] = "tr"
+    model_consent_granted: bool = False
+
+
+class AgentIntent(BaseModel):
+    """LLM çıktısı: metinsel niyet; kimlik, koordinat veya araç alanı içeremez."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    goal: AgentGoal | None = None
+    query: str | None = Field(default=None, max_length=200)
+    origin_text: str | None = Field(default=None, max_length=200)
+    destination_text: str | None = Field(default=None, max_length=200)
+    place_reference: str | None = Field(default=None, max_length=200)
+    barrier_type: Literal[
+        "stairs",
+        "broken_elevator",
+        "broken_ramp",
+        "closed_entrance",
+        "construction",
+        "temporary_closure",
+        "other",
+    ] | None = None
+    description: str | None = Field(default=None, max_length=1000)
+    provider_reference: str | None = Field(default=None, max_length=200)
+
+class AgentInterpretationOut(BaseModel):
+    model_backed: Literal[True] = True
+    intent: AgentIntent
+    needs_clarification: bool
+    clarification_question: str | None = None
