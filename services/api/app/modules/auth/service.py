@@ -119,19 +119,67 @@ async def rotate_refresh_token(session: AsyncSession, raw_token: str) -> tuple[s
     stored = await session.scalar(select(RefreshToken).where(RefreshToken.token_hash == token_hash))
 
     now = datetime.now(UTC)
-    if stored is None or stored.revoked_at is not None:
+    if stored is None:
         raise AuthError("Yenileme belirteci geçersiz.", status_code=401)
+
+    user_id = stored.user_id
+    stored_id = stored.id
+    device_name = stored.device_name
+    user_agent = stored.user_agent
+
+    if stored.revoked_at is not None:
+        # Reuse of a rotated token signals possible theft. There is no token
+        # family column yet, so revoke every active session for this account.
+        await session.execute(
+            update(RefreshToken)
+            .where(RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None))
+            .values(revoked_at=now)
+        )
+        await _audit(session, "auth.refresh_reuse_detected", user_id)
+        await session.commit()
+        raise AuthError("Yenileme belirteci yeniden kullanılmış; oturumlar kapatıldı.", status_code=401)
+
     if security.as_utc(stored.expires_at) <= now:
         raise AuthError("Yenileme belirtecinin süresi dolmuş.", status_code=401)
 
-    user = await session.get(User, stored.user_id)
+    user = await session.get(User, user_id)
     if user is None or user.deleted_at is not None or not user.is_active:
         raise AuthError("Yenileme belirteci geçersiz.", status_code=401)
 
-    stored.revoked_at = now
-    stored.last_used_at = now
+    # Conditional UPDATE makes rotation single-use under concurrent requests.
+    result = await session.execute(
+        update(RefreshToken)
+        .where(
+            RefreshToken.id == stored_id,
+            RefreshToken.revoked_at.is_(None),
+            RefreshToken.expires_at > now,
+        )
+        .values(revoked_at=now, last_used_at=now)
+    )
+    if result.rowcount != 1:
+        await session.rollback()
+        await session.execute(
+            update(RefreshToken)
+            .where(RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None))
+            .values(revoked_at=now)
+        )
+        await _audit(session, "auth.refresh_reuse_detected", user_id)
+        await session.commit()
+        raise AuthError("Yenileme belirteci yeniden kullanılmış; oturumlar kapatıldı.", status_code=401)
+
+    access_token, expires_in = security.create_access_token(str(user.id), user.role)
+    raw_refresh = security.new_refresh_token()
+    session.add(
+        RefreshToken(
+            user_id=user.id,
+            token_hash=security.hash_refresh_token(raw_refresh),
+            device_name=device_name,
+            user_agent=user_agent[:255] if user_agent else None,
+            expires_at=now + timedelta(days=settings.refresh_token_days),
+        )
+    )
     await session.commit()
-    return await issue_tokens(session, user, stored.device_name, stored.user_agent)
+    return access_token, raw_refresh, expires_in
 
 
 async def revoke_refresh_token(session: AsyncSession, raw_token: str) -> None:
