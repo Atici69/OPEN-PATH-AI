@@ -179,3 +179,55 @@ def test_barriers_public_no_personal_data(client: TestClient) -> None:
         assert "email" not in item
         assert "reporter_id" not in item
         assert "resolved_by" not in item
+
+
+def test_entrance_barrier_is_linked_to_place_and_excluded_on_replan(client: TestClient, db_path) -> None:
+    org_token = _org_token(client, db_path, "entranceorg@example.com")
+    place_response = client.post(
+        "/v1/places",
+        json={
+            "name": "Engelli erişim testi",
+            "latitude": 41.0,
+            "longitude": 29.0,
+        },
+        headers=_headers(org_token),
+    )
+    assert place_response.status_code == 201, place_response.text
+    place_id = place_response.json()["id"]
+
+    entrance_response = client.post(
+        f"/v1/places/{place_id}/entrances",
+        json={"name": "Yan giriş", "latitude": 41.0, "longitude": 29.0},
+        headers=_headers(org_token),
+    )
+    assert entrance_response.status_code == 201, entrance_response.text
+    entrance_id = entrance_response.json()["id"]
+
+    user_token = _user_token(client, "entrancebarrier@example.com")
+    route_response = client.post(
+        "/v1/routes",
+        json={
+            "origin_latitude": 41.0,
+            "origin_longitude": 29.0,
+            "destination_latitude": 41.01,
+            "destination_longitude": 29.01,
+            "needs": [],
+        },
+        headers=_headers(user_token),
+    )
+    assert route_response.status_code == 201, route_response.text
+
+    barrier_response = client.post(
+        "/v1/barriers",
+        json={"barrier_type": "closed_entrance", "entrance_id": entrance_id},
+        headers=_headers(user_token),
+    )
+    assert barrier_response.status_code == 201, barrier_response.text
+    assert barrier_response.json()["place_id"] == place_id
+
+    replanned = client.post(
+        f"/v1/routes/{route_response.json()['id']}/replan",
+        headers=_headers(user_token),
+    )
+    assert replanned.status_code == 201, replanned.text
+    assert all(step.get("place_id") != place_id for step in replanned.json()["steps"])
