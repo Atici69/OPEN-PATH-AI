@@ -71,7 +71,8 @@ export default function HomeContent({ reachable, initialLocale }: {
       <main id="main" tabIndex={-1}>
         <p className="eyebrow">{t.eyebrow}</p>
         <h1>{t.title}</h1>
-        <p className="lead">{t.lead}</p>\n        <a className="agent-link" href="/agent">{t.agent}</a>
+        <p className="lead">{t.lead}</p>
+        <a className="agent-link" href="/agent">{t.agent}</a>
         <section aria-labelledby="status-heading" className="panel">
           <h2 id="status-heading">{t.statusHeading}</h2>
           <p className="status" role="status" aria-live="polite" aria-atomic="true">
