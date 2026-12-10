@@ -50,7 +50,7 @@ Kullanıcı yoklaması engellendi. Her uçta yetki kontrolü var. Hesap silme ve
 - Gerçek e-posta servisi yok (DEMO).
 - Hız sınırı yok.
 - E-posta doğrulaması giriş için zorunlu değil.
-- Refresh token yeniden kullanım tespiti ve atomik rotasyon için ek düzeltme PR #9 içinde; CI ve birleştirme bekliyor.
+- Refresh token yeniden kullanım tespiti ve atomik rotasyon için ek düzeltme PR #9 ile main'e birleştirildi; access-token iptal listesi ve hız sınırı açık iş.
 
 ## Kurulum
 
