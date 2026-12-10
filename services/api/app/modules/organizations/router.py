@@ -15,6 +15,7 @@ from app.core.db import get_session
 from app.models import AuditLog, User
 from app.models.places import Organization
 from app.modules.auth.deps import AdminUser, CurrentUser
+from app.modules.auth.schemas import MessageOut
 
 router = APIRouter(tags=["organizations"])
 admin_router = APIRouter(prefix="/admin/organizations", tags=["admin", "organizations"])
@@ -112,6 +113,7 @@ async def create_organization(
             )
         )
         await session.commit()
+    return MessageOut(message="Kurum personeli çıkarıldı.")
     except IntegrityError as error:
         await session.rollback()
         raise HTTPException(
@@ -203,10 +205,10 @@ async def add_organization_member(
     )
 
 
-@router.delete("/me/members/{member_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/me/members/{member_id}", response_model=MessageOut)
 async def remove_organization_member(
     member_id: uuid.UUID, user: CurrentUser, session: SessionDep
-) -> None:
+) -> MessageOut:
     org_id = _require_org_admin(user)
     if member_id == user.id:
         raise HTTPException(status_code=409, detail="Kurum yöneticisi kendisini çıkaramaz.")
