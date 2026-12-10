@@ -181,7 +181,9 @@ def test_barriers_public_no_personal_data(client: TestClient) -> None:
         assert "resolved_by" not in item
 
 
-def test_entrance_barrier_is_linked_to_place_and_excluded_on_replan(client: TestClient, db_path) -> None:
+def test_entrance_barrier_is_linked_to_place_and_excluded_on_replan(
+    client: TestClient, db_path
+) -> None:
     org_token = _org_token(client, db_path, "entranceorg@example.com")
     place_response = client.post(
         "/v1/places",
