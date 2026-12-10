@@ -500,3 +500,21 @@ def test_org_admin_cannot_manage_unassigned_global_place(client: TestClient, db_
         headers=_headers(org_token),
     )
     assert response.status_code == 403
+
+
+
+def test_places_migration_creates_expected_tables(db_path) -> None:
+    expected = {
+        "organizations",
+        "places",
+        "place_entrances",
+        "access_features",
+        "evidence_records",
+        "access_status_history",
+    }
+    with sqlite3.connect(db_path) as connection:
+        rows = connection.execute(
+            "SELECT name FROM sqlite_master WHERE type='table'"
+        ).fetchall()
+    actual = {row[0] for row in rows}
+    assert expected.issubset(actual)
