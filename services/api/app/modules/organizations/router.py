@@ -12,7 +12,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_session
-from app.models import AuditLog, Organization, User
+from app.models import AuditLog, User
+from app.models.places import Organization
 from app.modules.auth.deps import AdminUser, CurrentUser
 
 router = APIRouter(tags=["organizations"])
