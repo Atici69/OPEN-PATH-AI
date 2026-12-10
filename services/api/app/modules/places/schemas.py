@@ -224,10 +224,12 @@ class EvidenceOut(BaseModel):
     source_type: str
     source_reference: str | None
     description: str | None
+    submitted_by: uuid.UUID | None
     observed_at: Any
     created_at: Any
     expires_at: Any
     verification_status: str
+    verified_by: uuid.UUID | None
     verified_at: Any
 
 
