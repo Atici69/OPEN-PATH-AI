@@ -49,6 +49,8 @@ def client() -> Iterator[TestClient]:
 @pytest.fixture(autouse=True)
 def clean_database() -> Iterator[None]:
     yield
+    if hasattr(app.state, "rate_limiter"):
+        app.state.rate_limiter.clear_memory()
     with sqlite3.connect(_DB_PATH) as connection:
         for table in (
             "route_steps",
