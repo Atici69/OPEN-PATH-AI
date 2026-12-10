@@ -157,6 +157,7 @@ async def rotate_refresh_token(session: AsyncSession, raw_token: str) -> tuple[s
             RefreshToken.expires_at > now,
         )
         .values(revoked_at=now, last_used_at=now)
+        .execution_options(synchronize_session=False)
     )
     if result.rowcount != 1:
         await session.rollback()
