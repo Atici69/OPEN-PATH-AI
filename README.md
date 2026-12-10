@@ -26,7 +26,7 @@ Aşama 1 (hesap, kimlik doğrulama ve erişilebilirlik profili), Aşama 2 (mekâ
 - Erişilebilirlik verisi bilinmiyorsa sistem bunu doğrulanmış erişilebilirlik gibi sunmamalıdır.
 - Aşama 4'te girişe bağlı engeller ilişkili mekânı alternatif rota adaylarından çıkarır; public engel yanıtları bildiren/çözen kullanıcı kimliklerini içermez.
 - E-posta doğrulama ve parola sıfırlama için gerçek e-posta sağlayıcısı henüz bağlanmadı.
-- Ajan planlama ve araç yürütme çekirdeği PR #16–#17 ile main'de. PR #18 üzerinde isteğe bağlı OpenAI-uyumlu model adaptörü geliştiriliyor. Model mesajı harici sağlayıcıya yalnızca ayrı açık onayla gönderilir; model yalnızca metinsel niyet çıkarır, koordinat/ID/araç komutu üretemez.
+- Ajan planlama, araç yürütme ve açık rızalı model niyet adaptörü PR #16–#18 ile main'de. PR #19 üzerinde TR/EN/AR ajan web alanı, hesap girişi/kaydı ve HttpOnly token çerezli same-origin API proxy'si geliştiriliyor.
 - Valhalla yapılandırılırsa gerçek yaya yol ağı güzergâhı alınabilir; boş bırakılırsa demo motoru çalışır. Valhalla yaya rotası basamaksız erişim, kaldırım veya asansör garantisi vermez; bu tür ihtiyaçlar doğrulanmadan rota sunulmaz.
 - Seçili hassas uçlarda Redis tabanlı dağıtık IP hız sınırı var; geliştirmede Redis yoksa bellek içi geri dönüş kullanılır, staging/üretimde Redis erişilemezse istek 503 ile durdurulur. Reverse proxy arkasında güvenilir istemci IP yapılandırması dağıtım öncesi yapılmalıdır. Access-token iptali ve oturumla ilişkili JWT iptal kontrolü main'de; otomatik yedekleme henüz yok; refresh-token atomik rotasyon/yeniden kullanım tespiti main'de.
 - Kurum oluşturma ve mevcut kullanıcılarla personel üyeliği yönetimi main'de. E-posta daveti/kurum davet akışı, dosya yükleme güvenliği ve mobil/çevrimdışı istemci henüz yok.
@@ -54,7 +54,7 @@ Aşama 1 (hesap, kimlik doğrulama ve erişilebilirlik profili), Aşama 2 (mekâ
 ## Yapı
 
 ```
-apps/web                 Next.js arayüzü
+apps/web                 Next.js arayüzü ve /agent çalışma alanı
 services/api             FastAPI backend
   app/core               ayar, veritabanı, sağlık
   app/modules/auth        kayıt, giriş, belirteç, hesap
@@ -62,7 +62,7 @@ services/api             FastAPI backend
   app/modules/me          hesap, oturumlar, dışa aktarma
   app/modules/admin       yönetici uçları
   app/modules/organizations kurum ve personel üyelik yönetimi
-  app/modules/agent       izin listeli ajan planlama ve araç yürütme çekirdeği
+  app/modules/agent       izin listeli ajan planlama, yürütme ve model niyet adaptörü
   app/modules/places      mekân, giriş, kanıt ve erişim özellikleri
   app/modules/routes      harita kutusu ve demo rota
   app/modules/barriers    engel bildirimleri ve çözümü
