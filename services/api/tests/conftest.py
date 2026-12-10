@@ -51,6 +51,7 @@ def clean_database() -> Iterator[None]:
     yield
     with sqlite3.connect(_DB_PATH) as connection:
         for table in (
+            "auth_tokens",
             "refresh_tokens",
             "audit_logs",
             "user_preferences",

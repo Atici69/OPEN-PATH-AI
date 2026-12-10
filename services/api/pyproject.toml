@@ -1,6 +1,6 @@
 [project]
 name = "openpath-api"
-version = "0.2.0"
+version = "0.3.0"
 description = "OPEN PATH AI backend"
 requires-python = ">=3.12"
 dependencies = [
@@ -56,5 +56,6 @@ exclude = "alembic/"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
