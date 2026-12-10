@@ -374,7 +374,9 @@ def test_report_endpoint_sets_user_report(client: TestClient, db_path) -> None:
     assert response.json()["source_type"] == "user_report"
 
 
-def test_org_admin_cannot_create_place_for_another_organization(client: TestClient, db_path) -> None:
+def test_org_admin_cannot_create_place_for_another_organization(
+    client: TestClient, db_path
+) -> None:
     org_a = _create_org(db_path, "Tenant A", "tenant-a-create")
     org_b = _create_org(db_path, "Tenant B", "tenant-b-create")
     token_a = _org_token(client, db_path, "tenant-a-admin@example.com", org_id=org_a)
@@ -386,7 +388,9 @@ def test_org_admin_cannot_create_place_for_another_organization(client: TestClie
     assert response.status_code == 403
 
 
-def test_org_admin_cannot_verify_another_organizations_evidence(client: TestClient, db_path) -> None:
+def test_org_admin_cannot_verify_another_organizations_evidence(
+    client: TestClient, db_path
+) -> None:
     org_a = _create_org(db_path, "Evidence A", "evidence-a")
     org_b = _create_org(db_path, "Evidence B", "evidence-b")
     token_a = _org_token(client, db_path, "evidence-a-admin@example.com", org_id=org_a)
@@ -433,7 +437,9 @@ def test_public_evidence_and_history_hide_actor_identifiers(client: TestClient, 
     )
     assert evidence.status_code == 201
     assert "submitted_by" not in evidence.json()
-    verifier = _org_token(client, db_path, "privacy-evidence-verifier@example.com", role="city_admin")
+    verifier = _org_token(
+        client, db_path, "privacy-evidence-verifier@example.com", role="city_admin"
+    )
     verified = client.patch(
         f"/v1/places/evidence/{evidence.json()['id']}/verify",
         json={"verification_status": "verified"},
