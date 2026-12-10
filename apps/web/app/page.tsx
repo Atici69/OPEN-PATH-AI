@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import HomeContent, { type Locale } from "./home-content";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+const API_BASE_URL = process.env.API_INTERNAL_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 
 async function apiIsReachable(): Promise<boolean> {
   try {
