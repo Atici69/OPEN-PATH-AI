@@ -29,3 +29,10 @@ npm-debug.log*
 .vscode/
 .idea/
 .DS_Store
+
+# --- Cloudflare / OpenNext ---
+.open-next/
+.wrangler/
+.dev.vars
+.dev.vars.*
+cloudflare-env.d.ts
