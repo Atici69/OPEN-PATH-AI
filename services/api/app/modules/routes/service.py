@@ -7,8 +7,18 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.models.places import Place, PlaceEntrance
+from app.models.places import AccessFeature, Place, PlaceEntrance
 from app.models.routes import RouteRequest, RouteStep
+
+# Only needs backed by a positively recorded access feature are applied by this
+# prototype. Unsupported profile needs are rejected by the request schema.
+FEATURE_REQUIREMENTS: dict[str, tuple[frozenset[str], ...]] = {
+    "no_stairs": (frozenset({"ramp", "elevator"}),),
+    "ramp": (frozenset({"ramp"}),),
+    "elevator": (frozenset({"elevator"}),),
+    "accessible_toilet": (frozenset({"toilet"}),),
+    "hearing_support": (frozenset({"hearing_support"}),),
+}
 
 
 def _haversine(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -18,6 +28,7 @@ def _haversine(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     dphi = math.radians(lat2 - lat1)
     dlmb = math.radians(lon2 - lon1)
     a = math.sin(dphi / 2) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(dlmb / 2) ** 2
+    a = min(1.0, max(0.0, a))
     return 2 * radius * math.asin(math.sqrt(a))
 
 
@@ -49,25 +60,54 @@ async def list_places_in_bbox(
     return list(rows)
 
 
-async def _place_accessible(
+async def _select_route_entrance(
     session: AsyncSession, place: Place, needs: list[str]
-) -> bool:
-    if place.is_active is False:
-        return False
-    from app.models.places import AccessFeature
-
-    features = (
+) -> PlaceEntrance | None:
+    entrances = (
         await session.scalars(
-            select(AccessFeature).where(
-                AccessFeature.place_id == place.id, AccessFeature.deleted_at.is_(None)
+            select(PlaceEntrance)
+            .where(
+                PlaceEntrance.place_id == place.id,
+                PlaceEntrance.deleted_at.is_(None),
+                PlaceEntrance.is_active.is_(True),
+                PlaceEntrance.is_public.is_(True),
             )
+            .order_by(PlaceEntrance.created_at.asc())
         )
     ).all()
-    feature_types = {f.feature_type for f in features}
-    if "no_stairs" in needs and "stairs" in feature_types:
-        if not (feature_types & {"ramp", "elevator"}):
-            return False
-    return True
+
+    if not needs:
+        return entrances[0] if entrances else None
+
+    requirements = [
+        required
+        for need in needs
+        if (required := FEATURE_REQUIREMENTS.get(need)) is not None
+    ]
+    if len(requirements) != len(needs):
+        return None
+
+    for entrance in entrances:
+        features = (
+            await session.scalars(
+                select(AccessFeature).where(
+                    AccessFeature.place_id == place.id,
+                    AccessFeature.entrance_id == entrance.id,
+                    AccessFeature.deleted_at.is_(None),
+                    AccessFeature.is_active.is_(True),
+                )
+            )
+        ).all()
+        confirmed_types = {
+            feature.feature_type for feature in features if feature.status == "accessible"
+        }
+        if all(
+            any(bool(option & confirmed_types) for option in options)
+            for options in requirements
+        ):
+            return entrance
+
+    return None
 
 
 async def create_route(
@@ -97,35 +137,37 @@ async def create_route(
     min_lon = min(origin_lon, dest_lon) - 0.02
     max_lon = max(origin_lon, dest_lon) + 0.02
     candidates = await list_places_in_bbox(
-        session, min_lat=min_lat, max_lat=max_lat, min_lon=min_lon, max_lon=max_lon, limit=20
+        session,
+        min_lat=min_lat,
+        max_lat=max_lat,
+        min_lon=min_lon,
+        max_lon=max_lon,
+        limit=20,
     )
 
-    accessible: list[Place] = []
+    accessible: list[tuple[Place, PlaceEntrance | None]] = []
     for place in candidates:
-        if await _place_accessible(session, place, needs):
-            accessible.append(place)
+        entrance = await _select_route_entrance(session, place, needs)
+        if not needs or entrance is not None:
+            accessible.append((place, entrance))
 
     accessible.sort(
-        key=lambda p: _haversine(
-            origin_lat, origin_lon, float(p.latitude or 0.0), float(p.longitude or 0.0)
+        key=lambda item: _haversine(
+            origin_lat,
+            origin_lon,
+            float(item[0].latitude or 0.0),
+            float(item[0].longitude or 0.0),
         )
     )
 
     order = 1
     cursor_lat, cursor_lon = origin_lat, origin_lon
 
-    for place in accessible[:5]:
-        dist = _haversine(
-            cursor_lat, cursor_lon, float(place.latitude or 0.0), float(place.longitude or 0.0)
-        )
+    for place, entrance in accessible[:5]:
+        place_lat = float(place.latitude) if place.latitude is not None else cursor_lat
+        place_lon = float(place.longitude) if place.longitude is not None else cursor_lon
+        dist = _haversine(cursor_lat, cursor_lon, place_lat, place_lon)
         duration = int(dist / 1.2)
-        entrance = (
-            await session.scalars(
-                select(PlaceEntrance).where(
-                    PlaceEntrance.place_id == place.id, PlaceEntrance.deleted_at.is_(None)
-                )
-            )
-        ).first()
         step = RouteStep(
             route_id=route.id,
             step_order=order,
@@ -134,11 +176,15 @@ async def create_route(
             duration_s=duration,
             place_id=place.id,
             entrance_id=entrance.id if entrance else None,
-            accessibility_note="Erişilebilir giriş tercih edildi",
+            accessibility_note=(
+                "Seçilen girişte ihtiyaçla eşleşen erişim özelliği kayıtlı"
+                if needs
+                else "Erişilebilirlik durumu ayrıca doğrulanmalıdır"
+            ),
         )
         session.add(step)
         order += 1
-        cursor_lat, cursor_lon = float(place.latitude or 0.0), float(place.longitude or 0.0)
+        cursor_lat, cursor_lon = place_lat, place_lon
 
     final_dist = _haversine(cursor_lat, cursor_lon, dest_lat, dest_lon)
     final_step = RouteStep(
@@ -161,7 +207,11 @@ async def create_route(
 async def get_route(
     session: AsyncSession, route_id: uuid.UUID, user_id: uuid.UUID | None
 ) -> RouteRequest | None:
-    stmt = select(RouteRequest).where(RouteRequest.id == route_id).options(selectinload(RouteRequest.steps))
+    stmt = (
+        select(RouteRequest)
+        .where(RouteRequest.id == route_id)
+        .options(selectinload(RouteRequest.steps))
+    )
     route = (await session.scalars(stmt)).first()
     if route is None or route.deleted_at is not None:
         return None
