@@ -43,7 +43,7 @@ async def _audit(
     session.add(AuditLog(action=action, actor_id=actor_id, meta=dict(meta)))
 
 
-async def _revoke_refresh_row(
+def _revoke_refresh_row(
     session: AsyncSession, row: RefreshToken, now: datetime
 ) -> None:
     row.revoked_at = now
@@ -72,7 +72,7 @@ async def _revoke_active_sessions(
         )
     ).all()
     for row in rows:
-        await _revoke_refresh_row(session, row, now)
+        _revoke_refresh_row(session, row, now)
     await session.execute(
         delete(RevokedAccessToken).where(RevokedAccessToken.expires_at <= now)
     )
@@ -249,7 +249,7 @@ async def revoke_refresh_token(session: AsyncSession, raw_token: str) -> None:
     stored = await session.scalar(select(RefreshToken).where(RefreshToken.token_hash == token_hash))
     if stored is None or stored.revoked_at is not None:
         return
-    await _revoke_refresh_row(session, stored, datetime.now(UTC))
+    _revoke_refresh_row(session, stored, datetime.now(UTC))
     await session.commit()
 
 
@@ -353,7 +353,7 @@ async def revoke_session(session: AsyncSession, user: User, session_id: str) -> 
         raise AuthError("Oturum bulunamadı.", status_code=404)
     if stored.revoked_at is None:
         now = datetime.now(UTC)
-        await _revoke_refresh_row(session, stored, now)
+        _revoke_refresh_row(session, stored, now)
         await _audit(session, "auth.session_revoked", user.id, session_id=str(stored.id))
         await session.commit()
 
