@@ -59,7 +59,7 @@ async function callBackend(
 
 function backendUrl(path: string[], search: string): string {
   const safePath = path.map((part) => encodeURIComponent(part)).join("/");
-  return `${API_BASE_URL.replace(/\/$/, "")}/${safePath}${search}`;
+  return `${API_BASE_URL.replace(/\/$/, "")}/v1/${safePath}${search}`;
 }
 
 export async function proxyRequest(
@@ -108,7 +108,7 @@ export async function proxyRequest(
     joinedPath !== "auth/refresh"
   ) {
     const refreshResponse = await callBackend(
-      `${API_BASE_URL.replace(/\/$/, "")}/auth/refresh`,
+      `${API_BASE_URL.replace(/\/$/, "")}/v1/auth/refresh`,
       "POST",
       JSON.stringify({ refresh_token: refreshToken }),
     );
