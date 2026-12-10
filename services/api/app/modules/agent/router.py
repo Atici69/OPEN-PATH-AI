@@ -1,8 +1,6 @@
 """OPEN PATH AI ajan planlama uçları."""
 
-from typing import Annotated
-
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 
 from app.modules.agent import service
 from app.modules.agent.schemas import AgentPlanOut, AgentPlanRequest, AgentToolOut
