@@ -28,7 +28,7 @@ Aşama 1 (hesap, kimlik doğrulama ve erişilebilirlik profili), Aşama 2 (mekâ
 - E-posta doğrulama ve parola sıfırlama için gerçek e-posta sağlayıcısı henüz bağlanmadı.
 - Ajan orkestratörü/uzman ajanlar, LLM entegrasyonu, araç izin listesi ve insan onayı henüz uygulanmadı.
 - Gerçek OSM harita arayüzü, Valhalla/yol ağı, trafik ve toplu taşıma entegrasyonu yok; rota DEMO'dur.
-- Dağıtık hız sınırı, access-token iptal listesi ve otomatik yedekleme henüz yok; refresh-token atomik rotasyon/yeniden kullanım tespiti PR #9 içinde test bekliyor.
+- Dağıtık hız sınırı, access-token iptal listesi ve otomatik yedekleme henüz yok; refresh-token atomik rotasyon/yeniden kullanım tespiti main'de; access-token iptal listesi ayrıca gerekli.
 - Kurum oluşturma/üyelik yönetimi, dosya yükleme güvenliği ve mobil/çevrimdışı istemci henüz yok.
 - Platform resmî erişilebilirlik sertifikası vermez. Gerçek rota sağlayıcısı ve sahadaki doğrulama olmadan güvenli/erişilebilir güzergâh garantisi verilmez.
 
@@ -43,6 +43,7 @@ Aşama 1 (hesap, kimlik doğrulama ve erişilebilirlik profili), Aşama 2 (mekâ
 | [Rapor 4 — İlk uygulama planı](docs/rapor-4-ilk-uygulama-plani.md) | Biletler ve sprintler |
 | [Rapor 5 — Risk ve güvenlik](docs/rapor-5-risk-ve-guvenlik.md) | Risk kaydı |
 | [Bütünleşik teknik denetim](docs/denetim-2026-12-10.md) | Bulunan hatalar, düzeltilenler ve açık işler |
+| [Kamu tanıtım ve pilot işbirliği dosyası](docs/kamu/OPEN_PATH_AI_KAMU_TANITIM_VE_PILOT_PROJESI.md) | Kamu kurumlarına sunulacak proje ve pilot önerisi |
 | [Aşama 1 teslim raporu](docs/asama-1-teslim-raporu.md) | Hesap ve profil |
 | [Aşama 2 teslim raporu](docs/asama-2-teslim-raporu.md) | Mekân ve erişilebilirlik verisi |
 | [Aşama 3 planı](docs/asama-3-harita-rota-plani.md) | Harita ve rota kapsamı |
