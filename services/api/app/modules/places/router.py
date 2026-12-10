@@ -319,7 +319,6 @@ async def place_history(place_id: str, session: SessionDep) -> list[dict[str, An
             "new_status": r.new_status,
             "reason": r.reason,
             "evidence_id": str(r.evidence_id) if r.evidence_id else None,
-            "changed_by": str(r.changed_by) if r.changed_by else None,
             "created_at": r.created_at,
         }
         for r in rows
