@@ -153,6 +153,7 @@ async def create_route(
 
     route.status = "ready"
     await session.commit()
+    await session.refresh(route)
     await session.refresh(route, attribute_names=["steps"])
     return route
 
