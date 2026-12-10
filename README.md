@@ -14,6 +14,9 @@ Aşama 1 (hesap, kimlik doğrulama ve erişilebilirlik profili), Aşama 2 (mekâ
 | Aşama 2 | Mekân, giriş, erişim özellikleri, kanıt ve durum geçmişi | API mevcut; kanıt doğrulaması rol/kurum yetkisiyle sınırlandırılır |
 | Aşama 3 | Harita kutusu, rota kayıtları, geri bildirim | DEMO; gerçek yol ağı, navigasyon, trafik veya toplu taşıma entegrasyonu yok |
 | Aşama 4 | Engel bildirimi, engel çözümü, rota seçenekleri ve yeniden planlama | API ve testler mevcut; gerçek yol ağı/gerçek zamanlı bildirim yok, rota DEMO |
+| Aşama 5 | Güvenlik tabanı | Üretim sırrı/CORS kontrolleri ve temel güvenlik başlıkları mevcut; hız sınırı, token iptali, yedek tatbikatı ve operasyonel KVKK işleri açık |
+| Aşama 6–7 | Erişilebilir web temeli ve TR/EN/AR | Ana sayfada dil seçimi, RTL ve temel klavye erişimi var; tüm ürün akışları çevrilmiş veya WCAG 2.2 AA onaylı değil |
+| Bütünleşik denetim | Kurum izolasyonu, kanıt gizliliği, rota güvenliği | Ek düzeltmeler PR #9 içinde; CI ve birleştirme bekleniyor |
 
 ## Önemli ürün sınırları
 
@@ -23,6 +26,10 @@ Aşama 1 (hesap, kimlik doğrulama ve erişilebilirlik profili), Aşama 2 (mekâ
 - Erişilebilirlik verisi bilinmiyorsa sistem bunu doğrulanmış erişilebilirlik gibi sunmamalıdır.
 - Aşama 4'te girişe bağlı engeller ilişkili mekânı alternatif rota adaylarından çıkarır; public engel yanıtları bildiren/çözen kullanıcı kimliklerini içermez.
 - E-posta doğrulama ve parola sıfırlama için gerçek e-posta sağlayıcısı henüz bağlanmadı.
+- Ajan orkestratörü/uzman ajanlar, LLM entegrasyonu, araç izin listesi ve insan onayı henüz uygulanmadı.
+- Gerçek OSM harita arayüzü, Valhalla/yol ağı, trafik ve toplu taşıma entegrasyonu yok; rota DEMO'dur.
+- Dağıtık hız sınırı, access-token iptali, refresh-token yeniden kullanım tespiti ve otomatik yedekleme henüz yok.
+- Kurum oluşturma/üyelik yönetimi, dosya yükleme güvenliği ve mobil/çevrimdışı istemci henüz yok.
 - Platform resmî erişilebilirlik sertifikası vermez. Gerçek rota sağlayıcısı ve sahadaki doğrulama olmadan güvenli/erişilebilir güzergâh garantisi verilmez.
 
 ## Belgeler
@@ -35,6 +42,7 @@ Aşama 1 (hesap, kimlik doğrulama ve erişilebilirlik profili), Aşama 2 (mekâ
 | [Rapor 3 — GAP analizi](docs/rapor-3-gap-analizi.md) | Özellik listesi ve büyüklük |
 | [Rapor 4 — İlk uygulama planı](docs/rapor-4-ilk-uygulama-plani.md) | Biletler ve sprintler |
 | [Rapor 5 — Risk ve güvenlik](docs/rapor-5-risk-ve-guvenlik.md) | Risk kaydı |
+| [Bütünleşik teknik denetim](docs/denetim-2026-12-10.md) | Bulunan hatalar, düzeltilenler ve açık işler |
 | [Aşama 1 teslim raporu](docs/asama-1-teslim-raporu.md) | Hesap ve profil |
 | [Aşama 2 teslim raporu](docs/asama-2-teslim-raporu.md) | Mekân ve erişilebilirlik verisi |
 | [Aşama 3 planı](docs/asama-3-harita-rota-plani.md) | Harita ve rota kapsamı |
