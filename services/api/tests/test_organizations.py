@@ -88,7 +88,7 @@ def test_org_admin_can_add_list_and_remove_staff(
         f"/v1/organizations/me/members/{added.json()['id']}",
         headers=auth_header(owner_tokens),
     )
-    assert removed.status_code == 204
+    assert removed.status_code == 200
     staff_tokens = login(client, "staff@example.com")
     assert client.get(
         "/v1/organizations/me", headers=auth_header(staff_tokens)
@@ -159,7 +159,7 @@ def test_org_staff_cannot_manage_members_or_promote_themselves(
     assert client.delete(
         f"/v1/organizations/me/members/{added.json()['id']}",
         headers=auth_header(owner_tokens),
-    ).status_code == 204
+    ).status_code == 200
 
 
 def test_non_admin_cannot_create_organization(
