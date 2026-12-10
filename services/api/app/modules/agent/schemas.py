@@ -1,9 +1,10 @@
-"""Ajan planlama API şemaları; planlar araç çalıştırmaz."""
+"""Ajan planlama ve araç yürütme API şemaları."""
 
 from __future__ import annotations
 
 import uuid
-from typing import Literal
+from datetime import datetime
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -39,6 +40,7 @@ class AgentPlanRequest(BaseModel):
     query: str | None = Field(default=None, min_length=2, max_length=200)
     origin: Coordinate | None = None
     destination: Coordinate | None = None
+    profile_id: uuid.UUID | None = None
     place_id: uuid.UUID | None = None
     barrier_type: Literal[
         "stairs",
@@ -51,7 +53,6 @@ class AgentPlanRequest(BaseModel):
     ] | None = None
     description: str | None = Field(default=None, max_length=1000)
     provider_reference: str | None = Field(default=None, max_length=200)
-    consent_granted: bool = False
 
     @model_validator(mode="after")
     def validate_goal_inputs(self) -> AgentPlanRequest:
@@ -66,6 +67,10 @@ class AgentPlanRequest(BaseModel):
         if self.goal == "contact_provider" and not self.provider_reference:
             raise ValueError("Hizmet koordinasyonu için provider_reference gerekli.")
         return self
+
+
+class AgentExecuteRequest(BaseModel):
+    consent_granted: bool = False
 
 
 class AgentToolOut(BaseModel):
@@ -84,7 +89,7 @@ class AgentPlanActionOut(BaseModel):
     status: PlanStatus
     summary: str
     requires_user_consent: bool
-    consent_granted: bool
+    consent_granted: bool = False
     requires_human_approval: bool
     execution_performed: Literal[False] = False
 
@@ -98,3 +103,23 @@ class AgentPlanOut(BaseModel):
     user_message: str
     actions: list[AgentPlanActionOut]
     safety_notice: str
+
+
+class AgentExecutionOut(BaseModel):
+    plan_id: uuid.UUID
+    goal: AgentGoal
+    tool: AgentToolName
+    status: Literal["completed", "failed", "unavailable"]
+    execution_performed: bool
+    consent_recorded: bool
+    result: dict[str, Any]
+    message: str
+
+
+class AgentRunHistoryOut(BaseModel):
+    id: uuid.UUID
+    goal: AgentGoal
+    status: str
+    created_at: datetime
+    executed_at: datetime | None
+    result: dict[str, Any] | None
