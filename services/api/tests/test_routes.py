@@ -125,3 +125,64 @@ def test_map_places_no_personal_data(client: TestClient) -> None:
     for item in response.json():
         assert "email" not in item
         assert "user_id" not in item
+
+
+def test_route_rejects_needs_not_supported_by_demo_engine(client: TestClient) -> None:
+    token = _user_token(client, "unsupported-route-need@example.com")
+    response = client.post(
+        "/v1/routes",
+        json={
+            "origin_latitude": 41.0,
+            "origin_longitude": 29.0,
+            "destination_latitude": 41.01,
+            "destination_longitude": 29.01,
+            "needs": ["gentle_slope"],
+        },
+        headers=_headers(token),
+    )
+    assert response.status_code == 422
+    assert "henüz uygulamıyor" in response.text
+
+
+def test_step_free_route_requires_accessible_public_entrance(client: TestClient, db_path) -> None:
+    org_token = _org_token(client, db_path, "stepfree-org@example.com")
+    place = client.post(
+        "/v1/places",
+        json={"name": "Step-free candidate", "latitude": 41.005, "longitude": 29.005},
+        headers=_headers(org_token),
+    ).json()
+    entrance = client.post(
+        f"/v1/places/{place['id']}/entrances",
+        json={"name": "Restricted entrance", "is_public": False},
+        headers=_headers(org_token),
+    ).json()
+    client.post(
+        f"/v1/places/{place['id']}/features",
+        json={
+            "feature_type": "ramp",
+            "status": "accessible",
+            "entrance_id": entrance["id"],
+        },
+        headers=_headers(org_token),
+    )
+    user_token = _user_token(client, "stepfree-user@example.com")
+    payload = {
+        "origin_latitude": 41.0,
+        "origin_longitude": 29.0,
+        "destination_latitude": 41.01,
+        "destination_longitude": 29.01,
+        "needs": ["no_stairs"],
+    }
+    denied = client.post("/v1/routes", json=payload, headers=_headers(user_token))
+    assert denied.status_code == 201
+    assert all(step.get("place_id") != place["id"] for step in denied.json()["steps"])
+
+    opened = client.patch(
+        f"/v1/places/entrances/{entrance['id']}",
+        json={"is_public": True},
+        headers=_headers(org_token),
+    )
+    assert opened.status_code == 200
+    allowed = client.post("/v1/routes", json=payload, headers=_headers(user_token))
+    assert allowed.status_code == 201
+    assert any(step.get("place_id") == place["id"] for step in allowed.json()["steps"])
