@@ -9,7 +9,6 @@
 5. Kullanıcı geri bildirimi ile rotayı güncellemek.
 
 Kapsam dışı: Gerçek canlı navigasyon, gerçek harita sağlayıcısı, toplu taşıma, trafik, resmî sertifika.
-
 ## 2. Veritabanı tabloları
 
 Yeni migration: `0005_routes.py`
