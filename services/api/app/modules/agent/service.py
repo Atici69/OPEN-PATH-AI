@@ -8,7 +8,6 @@ import uuid
 
 from app.modules.agent.registry import get_tool, list_tools
 from app.modules.agent.schemas import (
-    AgentGoal,
     AgentToolName,
     AgentPlanActionOut,
     AgentPlanOut,
@@ -34,12 +33,18 @@ def tool_catalog() -> list[AgentToolOut]:
 
 
 def _status(
-    *, available: bool, requires_consent: bool, consent_granted: bool
+    *,
+    available: bool,
+    requires_consent: bool,
+    consent_granted: bool,
+    requires_human_approval: bool,
 ) -> PlanStatus:
     if not available:
         return "unavailable"
     if requires_consent and not consent_granted:
         return "awaiting_consent"
+    if requires_human_approval:
+        return "awaiting_human_approval"
     return "proposed"
 
 
@@ -55,6 +60,7 @@ def create_plan(payload: AgentPlanRequest) -> AgentPlanOut:
         available=tool.available,
         requires_consent=tool.requires_user_consent,
         consent_granted=payload.consent_granted,
+        requires_human_approval=tool.requires_human_approval,
     )
 
     summaries = {
