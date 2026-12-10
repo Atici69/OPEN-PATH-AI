@@ -5,6 +5,7 @@ import uuid
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.models.places import Place, PlaceEntrance
 from app.models.routes import RouteRequest, RouteStep
@@ -152,14 +153,15 @@ async def create_route(
 
     route.status = "ready"
     await session.commit()
-    await session.refresh(route)
+    await session.refresh(route, attribute_names=["steps"])
     return route
 
 
 async def get_route(
     session: AsyncSession, route_id: uuid.UUID, user_id: uuid.UUID | None
 ) -> RouteRequest | None:
-    route = await session.get(RouteRequest, route_id)
+    stmt = select(RouteRequest).where(RouteRequest.id == route_id).options(selectinload(RouteRequest.steps))
+    route = (await session.scalars(stmt)).first()
     if route is None or route.deleted_at is not None:
         return None
     if route.user_id is not None and route.user_id != user_id:
@@ -171,6 +173,7 @@ async def list_user_routes(session: AsyncSession, user_id: uuid.UUID) -> list[Ro
     rows = (
         await session.scalars(
             select(RouteRequest)
+            .options(selectinload(RouteRequest.steps))
             .where(RouteRequest.user_id == user_id, RouteRequest.deleted_at.is_(None))
             .order_by(RouteRequest.created_at.desc())
         )
