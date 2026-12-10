@@ -40,8 +40,8 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Tip kontrolü
         run: npm run typecheck
-      - name: Derleme
-        run: npm run build
+      - name: Cloudflare uyumlu derleme
+        run: npm run cf:build
 
   secrets:
     runs-on: ubuntu-latest
