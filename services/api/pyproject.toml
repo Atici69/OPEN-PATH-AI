@@ -1,6 +1,6 @@
 [project]
 name = "openpath-api"
-version = "0.1.0"
+version = "0.2.0"
 description = "OPEN PATH AI backend"
 requires-python = ">=3.12"
 dependencies = [
@@ -10,6 +10,9 @@ dependencies = [
   "alembic==1.14.0",
   "pydantic==2.10.4",
   "pydantic-settings==2.7.0",
+  "email-validator==2.2.0",
+  "argon2-cffi==23.1.0",
+  "pyjwt==2.10.1",
   "asyncpg==0.30.0",
   "aiosqlite==0.20.0",
 ]
@@ -21,6 +24,7 @@ dev = [
   "httpx==0.28.1",
   "ruff==0.8.4",
   "mypy==1.14.0",
+  "types-pyjwt==1.7.1",
 ]
 
 [build-system]
@@ -42,7 +46,7 @@ ignore = ["S101"]
 known-first-party = ["app"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*" = ["S101", "S603"]
+"tests/*" = ["S101", "S105", "S106", "S603", "S608"]
 "alembic/versions/*" = ["E501"]
 
 [tool.mypy]
@@ -54,3 +58,4 @@ exclude = "alembic/"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

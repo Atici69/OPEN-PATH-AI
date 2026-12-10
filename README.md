@@ -5,7 +5,7 @@ Access Without Barriers.
 
 ## Durum
 
-Aşama 0 (denetim) tamamlandı. Aşama 1 iskeleti kuruldu.
+Aşama 0 (denetim) tamamlandı. Aşama 1 başladı.
 Hiçbir özellik "tamam" sayılmaz; aşağıdaki tablo gerçek durumu gösterir.
 
 | Bilet | İş | Durum |
@@ -14,7 +14,8 @@ Hiçbir özellik "tamam" sayılmaz; aşağıdaki tablo gerçek durumu gösterir.
 | OP-2 | Alembic migration altyapısı (ileri + geri) | Hazır (SQLite üzerinde) |
 | OP-3 | CI: lint, tip kontrolü, test | Hazır |
 | OP-4 | Sır yönetimi ve sır taraması | Hazır |
-| OP-5+ | Kimlik, profil, mekân, rota, ajan | Başlamadı |
+| OP-5 | Kayıt, giriş, yenileme belirteci, kilit | Hazır (18 test geçiyor) |
+| OP-6+ | Rol, profil, mekân, rota, ajan | Başlamadı |
 
 ## Belgeler
 
@@ -33,7 +34,8 @@ Hiçbir özellik "tamam" sayılmaz; aşağıdaki tablo gerçek durumu gösterir.
 apps/web            Next.js arayüzü
 services/api         FastAPI backend
   app/core           ayar, veritabanı, hata
-  app/api            uç noktalar
+  app/api            sağlık uçları
+  app/modules/auth   kayıt, giriş, belirteç
   alembic            migration
 docs                raporlar
 ```
@@ -60,6 +62,19 @@ alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
+## API
+
+| Uç | Amaç |
+|----|------|
+| `POST /v1/auth/register` | Kayıt |
+| `POST /v1/auth/login` | Giriş, erişim + yenileme belirteci |
+| `POST /v1/auth/refresh` | Yenileme (eski belirteç iptal olur) |
+| `POST /v1/auth/logout` | Yenileme belirtecini iptal et |
+| `GET /health` | Canlılık |
+| `GET /health/ready` | Veritabanı hazır mı |
+
+Giriş kuralları: parola Argon2id ile saklanır. Erişim belirteci 15 dakika yaşar. Yenileme belirteci 30 gün yaşar ve her kullanımda yenilenir. 5 hatalı girişte hesap 15 dakika kilitlenir.
+
 ## Test
 
 ```bash
@@ -79,4 +94,4 @@ mypy app
 
 ## Lisans
 
-Henüz seçilmedi. Harita verisi için OpenStreetMap atıfı zorunludur (ODbL).
+Henüz seçilmedi. Harita verisi için OpenStreetMap atfı zorunludur (ODbL).

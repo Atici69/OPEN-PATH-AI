@@ -3,7 +3,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEV_SECRET = "dev-only-change-me"  # noqa: S105 — gizli değer değil, uyarı işareti
@@ -18,6 +18,11 @@ class Settings(BaseSettings):
     secret_key: str = DEV_SECRET
     cors_origins: list[str] = ["http://localhost:3000"]
     api_prefix: str = "/v1"
+
+    access_token_minutes: int = Field(default=15, ge=1, le=120)
+    refresh_token_days: int = Field(default=30, ge=1, le=365)
+    max_failed_logins: int = Field(default=5, ge=3, le=20)
+    lockout_minutes: int = Field(default=15, ge=1, le=1440)
 
     @field_validator("cors_origins", mode="before")
     @classmethod
