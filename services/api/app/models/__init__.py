@@ -1,8 +1,3 @@
-"""Temel veri modelleri: kullanıcı, erişilebilirlik profili, tercihler, denetim kaydı.
-
-Konum ve mekân tabloları sonraki migration'da eklenir (PostGIS gerekir).
-"""
-
 from __future__ import annotations
 
 import uuid
@@ -134,4 +129,12 @@ class AuditLog(Base):
     )
 
 # Aşama 2 modelleri (mekân, erişim, kanıt, durum geçmişi).
-from app.models import places  # noqa: F401
+from app.models.places import (  # noqa: F401, E402, I001
+    AccessFeature,
+    AccessStatusHistory,
+    EvidenceRecord,
+    Organization,
+    Place,
+    PlaceEntrance,
+)
+from app.models import places  # noqa: F401, E402
