@@ -101,7 +101,10 @@ async def _select_route_entrance(
         confirmed_types = {
             feature.feature_type for feature in features if feature.status == "accessible"
         }
-        if all(any(options & confirmed_types) for options in requirements):
+        if all(
+            any(bool(option & confirmed_types) for option in options)
+            for options in requirements
+        ):
             return entrance
 
     return None
