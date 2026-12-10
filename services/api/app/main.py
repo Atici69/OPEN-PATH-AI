@@ -1,8 +1,8 @@
 """FastAPI uygulaması."""
 
-import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from time import time
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -62,7 +62,7 @@ def create_app() -> FastAPI:
         if policy is not None:
             client_host = request.client.host if request.client else "unknown"
             policy_name, limit, window_seconds = policy
-            bucket = int(time.time()) // window_seconds
+            bucket = int(time()) // window_seconds
             limiter: RateLimiter = request.app.state.rate_limiter
             key = limiter.client_key(client_host, policy_name, bucket)
             try:
