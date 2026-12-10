@@ -290,14 +290,18 @@ async def _execute_plan_route(
 async def _execute_report_barrier(
     session: AsyncSession, user: User, payload: AgentPlanRequest
 ) -> dict[str, Any]:
-    if payload.place_id is None or payload.barrier_type is None:
-        raise AgentError("Mekân ve engel türü gerekli.", 422)
+    if payload.barrier_type is None or (
+        payload.place_id is None and (payload.latitude is None or payload.longitude is None)
+    ):
+        raise AgentError("Mekân veya koordinat ile engel türü gerekli.", 422)
     try:
         barrier = await barrier_service.create_barrier(
             session,
             user,
             BarrierCreateIn(
                 place_id=payload.place_id,
+                latitude=payload.latitude,
+                longitude=payload.longitude,
                 barrier_type=payload.barrier_type,
                 description=payload.description,
             ),
