@@ -42,6 +42,8 @@ class AgentPlanRequest(BaseModel):
     destination: Coordinate | None = None
     profile_id: uuid.UUID | None = None
     place_id: uuid.UUID | None = None
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
     barrier_type: Literal[
         "stairs",
         "broken_elevator",
@@ -61,9 +63,15 @@ class AgentPlanRequest(BaseModel):
         if self.goal == "plan_route" and (self.origin is None or self.destination is None):
             raise ValueError("Rota planlamak için başlangıç ve hedef koordinatları gerekli.")
         if self.goal == "report_barrier" and (
-            self.place_id is None or self.barrier_type is None
+            self.barrier_type is None
+            or (
+                self.place_id is None
+                and (self.latitude is None or self.longitude is None)
+            )
         ):
-            raise ValueError("Engel bildirimi için place_id ve barrier_type gerekli.")
+            raise ValueError(
+                "Engel bildirimi için mekân veya koordinat ile barrier_type gerekli."
+            )
         if self.goal == "contact_provider" and not self.provider_reference:
             raise ValueError("Hizmet koordinasyonu için provider_reference gerekli.")
         return self
