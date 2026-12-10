@@ -44,8 +44,18 @@ class Settings(BaseSettings):
             raise RuntimeError(
                 "STAGING/PROD ortamında SECRET_KEY en az 32 karakterlik özel bir değer olmalı."
             )
-        if any((self.agent_model_base_url, self.agent_model_api_key, self.agent_model_name)):
-            if not all((self.agent_model_base_url, self.agent_model_api_key, self.agent_model_name)):
+        model_api_key = (
+            self.agent_model_api_key.get_secret_value()
+            if self.agent_model_api_key is not None
+            else None
+        )
+        model_settings = (
+            self.agent_model_base_url or None,
+            model_api_key or None,
+            self.agent_model_name or None,
+        )
+        if any(model_settings):
+            if not all(model_settings):
                 raise RuntimeError(
                     "Ajan modeli için AGENT_MODEL_BASE_URL, AGENT_MODEL_API_KEY ve "
                     "AGENT_MODEL_NAME birlikte yapılandırılmalı."
