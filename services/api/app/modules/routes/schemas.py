@@ -4,7 +4,14 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from app.modules.profiles.catalog import NEED_CODES
+
+# This demo route engine currently enforces only a verified step-free access
+# constraint. Other profile needs remain valid profile data, but are not route
+# constraints until a real routing provider implements them.
+SUPPORTED_ROUTE_NEEDS = frozenset({"no_stairs"})
 
 
 class RouteCreateIn(BaseModel):
@@ -12,7 +19,21 @@ class RouteCreateIn(BaseModel):
     origin_longitude: float = Field(..., ge=-180, le=180)
     destination_latitude: float = Field(..., ge=-90, le=90)
     destination_longitude: float = Field(..., ge=-180, le=180)
-    needs: list[str] = Field(default_factory=list)
+    needs: list[str] = Field(default_factory=list, max_length=20)
+
+    @field_validator("needs")
+    @classmethod
+    def validate_route_needs(cls, value: list[str]) -> list[str]:
+        unknown = sorted(set(value) - NEED_CODES)
+        if unknown:
+            raise ValueError(f"Bilinmeyen ihtiyaç kodu: {', '.join(unknown)}")
+        unsupported = sorted(set(value) - SUPPORTED_ROUTE_NEEDS)
+        if unsupported:
+            raise ValueError(
+                "Demo rota motoru bu ihtiyaçları henüz uygulamıyor: "
+                + ", ".join(unsupported)
+            )
+        return list(dict.fromkeys(value))
 
 
 class RouteStepOut(BaseModel):

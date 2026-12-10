@@ -372,3 +372,118 @@ def test_report_endpoint_sets_user_report(client: TestClient, db_path) -> None:
     )
     assert response.status_code == 201
     assert response.json()["source_type"] == "user_report"
+
+
+def test_org_admin_cannot_create_place_for_another_organization(
+    client: TestClient, db_path
+) -> None:
+    org_a = _create_org(db_path, "Tenant A", "tenant-a-create")
+    org_b = _create_org(db_path, "Tenant B", "tenant-b-create")
+    token_a = _org_token(client, db_path, "tenant-a-admin@example.com", org_id=org_a)
+    response = client.post(
+        "/v1/places",
+        json={"name": "Cross tenant", "organization_id": str(org_b)},
+        headers=_headers(token_a),
+    )
+    assert response.status_code == 403
+
+
+def test_org_admin_cannot_verify_another_organizations_evidence(
+    client: TestClient, db_path
+) -> None:
+    org_a = _create_org(db_path, "Evidence A", "evidence-a")
+    org_b = _create_org(db_path, "Evidence B", "evidence-b")
+    token_a = _org_token(client, db_path, "evidence-a-admin@example.com", org_id=org_a)
+    token_b = _org_token(client, db_path, "evidence-b-admin@example.com", org_id=org_b)
+    place = _create_place(client, token_a)
+    reporter = _user_token(client, "evidence-reporter@example.com")
+    evidence = client.post(
+        f"/v1/places/{place['id']}/evidence",
+        json={"source_type": "user_report", "description": "Geçici kapalı"},
+        headers=_headers(reporter),
+    )
+    assert evidence.status_code == 201
+    denied = client.patch(
+        f"/v1/places/evidence/{evidence.json()['id']}/verify",
+        json={"verification_status": "verified"},
+        headers=_headers(token_b),
+    )
+    assert denied.status_code == 403
+    allowed = client.patch(
+        f"/v1/places/evidence/{evidence.json()['id']}/verify",
+        json={"verification_status": "verified"},
+        headers=_headers(token_a),
+    )
+    assert allowed.status_code == 200
+
+
+def test_public_evidence_and_history_hide_actor_identifiers(client: TestClient, db_path) -> None:
+    org_token = _org_token(client, db_path, "privacy-evidence-org@example.com")
+    place = _create_place(client, org_token)
+    feature = client.post(
+        f"/v1/places/{place['id']}/features",
+        json={"feature_type": "door", "status": "unknown"},
+        headers=_headers(org_token),
+    ).json()
+    reporter = _user_token(client, "privacy-evidence-reporter@example.com")
+    evidence = client.post(
+        f"/v1/places/{place['id']}/evidence",
+        json={
+            "source_type": "user_report",
+            "feature_id": feature["id"],
+            "description": "Geçici kapalı",
+        },
+        headers=_headers(reporter),
+    )
+    assert evidence.status_code == 201
+    assert "submitted_by" not in evidence.json()
+    verifier = _org_token(
+        client, db_path, "privacy-evidence-verifier@example.com", role="city_admin"
+    )
+    verified = client.patch(
+        f"/v1/places/evidence/{evidence.json()['id']}/verify",
+        json={"verification_status": "verified"},
+        headers=_headers(verifier),
+    )
+    assert verified.status_code == 200
+    assert "verified_by" not in verified.json()
+    public_evidence = client.get(f"/v1/places/{place['id']}/evidence").json()
+    assert public_evidence
+    assert "submitted_by" not in public_evidence[0]
+    assert "verified_by" not in public_evidence[0]
+    history = client.get(f"/v1/places/{place['id']}/history").json()
+    assert history
+    assert "changed_by" not in history[0]
+
+
+def test_negative_accessibility_description_never_becomes_accessible(
+    client: TestClient, db_path
+) -> None:
+    org_token = _org_token(client, db_path, "negative-status-org@example.com")
+    place = _create_place(client, org_token)
+    feature = client.post(
+        f"/v1/places/{place['id']}/features",
+        json={"feature_type": "ramp", "status": "unknown"},
+        headers=_headers(org_token),
+    ).json()
+    reporter = _user_token(client, "negative-status-reporter@example.com")
+    evidence = client.post(
+        f"/v1/places/{place['id']}/evidence",
+        json={
+            "source_type": "user_report",
+            "feature_id": feature["id"],
+            "description": "Rampa erişilebilir değil",
+        },
+        headers=_headers(reporter),
+    ).json()
+    verifier = _org_token(
+        client, db_path, "negative-status-verifier@example.com", role="city_admin"
+    )
+    response = client.patch(
+        f"/v1/places/evidence/{evidence['id']}/verify",
+        json={"verification_status": "verified"},
+        headers=_headers(verifier),
+    )
+    assert response.status_code == 200
+    features = client.get(f"/v1/places/{place['id']}/features").json()
+    assert features[0]["status"] == "inaccessible"

@@ -110,7 +110,7 @@ def test_audit_log_records_register_and_login(client: TestClient, db_path: Path)
     assert "auth.login_success" in actions
 
 
-def test_refresh_rotates_token_and_old_token_stops_working(client: TestClient) -> None:
+def test_refresh_reuse_revokes_remaining_sessions(client: TestClient) -> None:
     register(client)
     first = login(client).json()
 
@@ -123,7 +123,7 @@ def test_refresh_rotates_token_and_old_token_stops_working(client: TestClient) -
     assert reuse.status_code == 401
 
     third = client.post("/v1/auth/refresh", json={"refresh_token": second["refresh_token"]})
-    assert third.status_code == 200
+    assert third.status_code == 401
 
 
 def test_logout_revokes_refresh_token(client: TestClient) -> None:

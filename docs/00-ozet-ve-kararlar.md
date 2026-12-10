@@ -31,3 +31,14 @@ Durum: Aşama 0 (denetim) tamamlandı. Aşama 1 iskeleti kuruldu.
 ## Sıradaki adım
 
 OP-5: kayıt ve giriş. Ardından profil, mekân ve kanıt.
+
+## Güncel durum notu — 10 Aralık 2026
+
+Bu rapor ilk planlama anındaki durumu anlatır; güncel teslim durumu için README ve
+[ bütünleşik teknik denetim ](denetim-2026-12-10.md) esas alınmalıdır.
+
+- Aşama 1–4 API kodları main dalındadır; rota ve engel davranışı hâlâ DEMO'dur.
+- Aşama 5'in ilk güvenlik tabanı PR #8 ile main'e birleştirildi.
+- Aşama 6–7'nin temel web dili/erişilebilirlik değişiklikleri main'e birleştirildi.
+- Kurum izolasyonu, kanıt gizliliği ve rota güvenliği için ek denetim düzeltmeleri PR #9'da CI doğrulaması bekliyor.
+- Ajan orkestratörü, uzman ajanlar ve gerçek yol ağı yönlendirmesi henüz uygulanmadı.
