@@ -17,7 +17,7 @@ from app.models.places import Organization
 from app.modules.auth.deps import AdminUser, CurrentUser
 from app.modules.auth.schemas import MessageOut
 
-router = APIRouter(tags=["organizations"])
+router = APIRouter(prefix="/organizations", tags=["organizations"])
 admin_router = APIRouter(prefix="/admin/organizations", tags=["admin", "organizations"])
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
