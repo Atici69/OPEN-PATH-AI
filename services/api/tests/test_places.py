@@ -372,3 +372,115 @@ def test_report_endpoint_sets_user_report(client: TestClient, db_path) -> None:
     )
     assert response.status_code == 201
     assert response.json()["source_type"] == "user_report"
+
+
+
+def test_org_admin_cannot_create_place_for_another_org(client: TestClient, db_path) -> None:
+    org_a = _create_org(db_path, "Org A create", "org-a-create")
+    org_b = _create_org(db_path, "Org B create", "org-b-create")
+    token = _org_token(client, db_path, "org-create@example.com", org_id=org_a)
+    response = client.post(
+        "/v1/places",
+        json={"name": "Yetkisiz", "organization_id": str(org_b)},
+        headers=_headers(token),
+    )
+    assert response.status_code == 403
+
+
+def test_org_admin_cannot_verify_another_org_evidence(client: TestClient, db_path) -> None:
+    org_a = _create_org(db_path, "Org A verify", "org-a-verify")
+    org_b = _create_org(db_path, "Org B verify", "org-b-verify")
+    owner_token = _org_token(client, db_path, "owner-a@example.com", org_id=org_a)
+    place = _create_place(client, owner_token)
+    user_token = _user_token(client, "submitter-a@example.com")
+    evidence = client.post(
+        f"/v1/places/{place['id']}/evidence",
+        json={"source_type": "user_report", "description": "Rampa var"},
+        headers=_headers(user_token),
+    ).json()
+    verifier_token = _org_token(
+        client, db_path, "verifier-b@example.com", role="org_admin", org_id=org_b
+    )
+    response = client.patch(
+        f"/v1/places/evidence/{evidence['id']}/verify",
+        json={"verification_status": "verified"},
+        headers=_headers(verifier_token),
+    )
+    assert response.status_code == 403
+
+
+def test_evidence_response_does_not_expose_user_ids(client: TestClient, db_path) -> None:
+    owner_token = _org_token(client, db_path, "evidence-owner@example.com")
+    place = _create_place(client, owner_token)
+    user_token = _user_token(client, "evidence-author@example.com")
+    response = client.post(
+        f"/v1/places/{place['id']}/evidence",
+        json={"source_type": "user_report", "description": "Giriş bilgisi"},
+        headers=_headers(user_token),
+    )
+    assert response.status_code == 201
+    assert "submitted_by" not in response.json()
+    assert "verified_by" not in response.json()
+
+
+def test_rejected_evidence_recomputes_feature_status(client: TestClient, db_path) -> None:
+    owner_token = _org_token(client, db_path, "rejected-owner@example.com")
+    place = _create_place(client, owner_token)
+    feature = client.post(
+        f"/v1/places/{place['id']}/features",
+        json={"feature_type": "ramp", "status": "unknown"},
+        headers=_headers(owner_token),
+    ).json()
+    user_token = _user_token(client, "rejected-author@example.com")
+    evidence = client.post(
+        f"/v1/places/{place['id']}/evidence",
+        json={
+            "source_type": "user_report",
+            "feature_id": feature["id"],
+            "description": "Geçici kapalı",
+        },
+        headers=_headers(user_token),
+    ).json()
+    verifier = _org_token(client, db_path, "rejected-verifier@example.com", role="city_admin")
+    verified = client.patch(
+        f"/v1/places/evidence/{evidence['id']}/verify",
+        json={"verification_status": "verified"},
+        headers=_headers(verifier),
+    )
+    assert verified.status_code == 200
+    rejected = client.patch(
+        f"/v1/places/evidence/{evidence['id']}/verify",
+        json={"verification_status": "rejected", "reason": "Kanıt yetersiz"},
+        headers=_headers(verifier),
+    )
+    assert rejected.status_code == 200
+    features = client.get(f"/v1/places/{place['id']}/features").json()
+    assert features[0]["status"] == "unknown"
+
+
+def test_public_lists_hide_private_or_inactive_records(client: TestClient, db_path) -> None:
+    owner_token = _org_token(client, db_path, "public-list-owner@example.com")
+    place = _create_place(client, owner_token)
+    public_entry = client.post(
+        f"/v1/places/{place['id']}/entrances",
+        json={"name": "Açık giriş", "is_public": True},
+        headers=_headers(owner_token),
+    ).json()
+    client.post(
+        f"/v1/places/{place['id']}/entrances",
+        json={"name": "Özel giriş", "is_public": False},
+        headers=_headers(owner_token),
+    )
+    hidden_entry = client.post(
+        f"/v1/places/{place['id']}/entrances",
+        json={"name": "Pasif giriş"},
+        headers=_headers(owner_token),
+    ).json()
+    client.patch(
+        f"/v1/places/entrances/{hidden_entry['id']}",
+        json={"is_active": False},
+        headers=_headers(owner_token),
+    )
+    listed = client.get(f"/v1/places/{place['id']}/entrances")
+    assert listed.status_code == 200
+    assert [item["id"] for item in listed.json()] == [public_entry["id"]]
