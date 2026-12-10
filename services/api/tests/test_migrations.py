@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 API_ROOT = Path(__file__).resolve().parents[1]
-TABLES = {"users", "access_profiles", "user_preferences", "audit_logs"}
+TABLES = {"users", "access_profiles", "user_preferences", "audit_logs", "agent_runs"}
 
 
 def run_alembic(database_url: str, *args: str) -> subprocess.CompletedProcess[str]:
