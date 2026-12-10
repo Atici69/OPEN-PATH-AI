@@ -138,3 +138,10 @@ from app.models.places import (  # noqa: F401, E402, I001
     PlaceEntrance,
 )
 from app.models import places  # noqa: F401, E402
+
+# Aşama 3 modelleri (rota istekleri ve adımları).
+from app.models.routes import (  # noqa: F401, E402, I001
+    RouteRequest,
+    RouteStep,
+)
+from app.models import routes  # noqa: F401, E402
