@@ -16,28 +16,6 @@ CATEGORY_VALUES = (
     "other",
 )
 
-FEATURE_TYPES = (
-    "ramp",
-    "elevator",
-    "stairs",
-    "door",
-    "toilet",
-    "parking",
-    "tactile_path",
-    "hearing_support",
-)
-
-ACCESS_STATUSES = (
-    "unknown",
-    "accessible",
-    "partially_accessible",
-    "inaccessible",
-    "temporarily_closed",
-    "under_reconstruction",
-    "pending_verification",
-    "conflicting",
-)
-
 
 class PlaceIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
@@ -124,6 +102,29 @@ class EntranceOut(BaseModel):
 
 # --- Erişim özellikleri (features) ---
 
+FEATURE_TYPES = (
+    "ramp",
+    "elevator",
+    "stairs",
+    "door",
+    "toilet",
+    "parking",
+    "tactile_path",
+    "hearing_support",
+)
+
+ACCESS_STATUSES = (
+    "unknown",
+    "accessible",
+    "partially_accessible",
+    "inaccessible",
+    "temporarily_closed",
+    "under_reconstruction",
+    "pending_verification",
+    "conflicting",
+)
+
+
 class FeatureIn(BaseModel):
     entrance_id: uuid.UUID | None = None
     feature_type: str = Field(min_length=1, max_length=64)
@@ -203,6 +204,7 @@ class EvidenceIn(BaseModel):
     source_reference: str | None = Field(default=None, max_length=500)
     description: str | None = Field(default=None, max_length=2000)
     observed_at: datetime | None = None
+    expires_at: datetime | None = None
 
     @field_validator("source_type")
     @classmethod

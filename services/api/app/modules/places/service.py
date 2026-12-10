@@ -299,6 +299,7 @@ async def create_evidence(
         description=data.description,
         submitted_by=user.id,
         observed_at=observed,
+        expires_at=data.expires_at,
         verification_status="pending",
     )
     session.add(record)
@@ -368,9 +369,25 @@ async def recompute_feature_status(
             )
         )
     ).all()
+
+    def _aware(value: datetime | None) -> datetime | None:
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            return value.replace(tzinfo=UTC)
+        return value
+
     # Süresi geçmiş kanıtları çıkar.
-    valid = [r for r in rows if r.expires_at is None or r.expires_at > now]
-    observed = [r for r in valid if r.observed_at <= now]
+    valid = []
+    for r in rows:
+        ea = _aware(r.expires_at)
+        if ea is None or ea > now:
+            valid.append(r)
+    observed = []
+    for r in valid:
+        oa = _aware(r.observed_at)
+        if oa is not None and oa <= now:
+            observed.append(r)
 
     previous = feature.status
     new_status = "unknown"
@@ -389,32 +406,43 @@ async def recompute_feature_status(
         else:
             new_status = "unknown"
     else:
-        # Çelişki kontrolü: aynı özellik için farklı durum iddiaları.
-        # Kanıt açıklamasından durum çıkarılamaz; kanıtın kendisi bir durum taşımaz.
-        # Bu aşamada kanıt yalnızca "destek" sağlar; durum kanıt türüne göre belirlenir.
-        # Basit kural: kanıt varsa ve süresi geçmemişse "pending_verification" yerine
-        # kanıt kaynağına göre durum atanır. Gerçek durum kararı yetkili doğrulayıcıya aittir;
-        # otomatik atama yalnızca açıkça geçici/tadilat notlarında yapılır.
-        lowered = " ".join((r.description or "") for r in observed).lower()
-        if "geçici" in lowered or "temporary" in lowered or "closed" in lowered:
-            new_status = "temporarily_closed"
-        elif "tadilat" in lowered or "reconstruction" in lowered or "repair" in lowered:
-            new_status = "under_reconstruction"
+        implied: set[str] = set()
+        for r in observed:
+            text = (r.description or "").lower()
+            if "geçici" in text or "temporary" in text or "closed" in text:
+                implied.add("temporarily_closed")
+            elif "tadilat" in text or "reconstruction" in text or "repair" in text:
+                implied.add("under_reconstruction")
+            elif "erişilemez" in text or "inaccessible" in text:
+                implied.add("inaccessible")
+            elif "kısmen" in text or "partial" in text:
+                implied.add("partially_accessible")
+            elif "erişilebilir" in text or "accessible" in text:
+                implied.add("accessible")
+        if len(implied) > 1:
+            new_status = "conflicting"
+        elif len(implied) == 1:
+            new_status = next(iter(implied))
         else:
-            # Kanıt var ama açık durum belirtilmemiş: doğrulanmış kanıt destekliyor,
-            # yetkili atama beklenir → pending_verification yerine unknown korunur.
             new_status = previous if previous in ACCESS_STATUSES else "unknown"
 
-    # Çelişki: aynı özellik için doğrulanmış kanıtlar birbirine zıt iddia taşıyorsa.
-    # (Bu aşamada otomatik çelişki tespiti description anahtar kelimelerine dayanır.)
-    # Basit: birden fazla doğrulanmış kanıt varsa ve durumlar çelişiyorsa conflicting.
-    if (
-        len(observed) >= 2
-        and previous not in ("unknown", "pending_verification")
-        and new_status not in ("unknown", "pending_verification")
-        and previous != new_status
-    ):
-        new_status = "conflicting"
+    # Çelişki: birden fazla doğrulanmış kanıt farklı durumlar iddia ediyorsa.
+    if new_status != "conflicting" and len(observed) >= 2:
+        implied_all: set[str] = set()
+        for r in observed:
+            text = (r.description or "").lower()
+            if "geçici" in text or "temporary" in text or "closed" in text:
+                implied_all.add("temporarily_closed")
+            elif "tadilat" in text or "reconstruction" in text or "repair" in text:
+                implied_all.add("under_reconstruction")
+            elif "erişilemez" in text or "inaccessible" in text:
+                implied_all.add("inaccessible")
+            elif "kısmen" in text or "partial" in text:
+                implied_all.add("partially_accessible")
+            elif "erişilebilir" in text or "accessible" in text:
+                implied_all.add("accessible")
+        if len(implied_all) > 1:
+            new_status = "conflicting"
 
     if new_status != previous:
         feature.status = new_status
