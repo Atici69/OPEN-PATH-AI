@@ -140,18 +140,15 @@ class AgentMessageRequest(BaseModel):
 
 
 class AgentIntent(BaseModel):
-    """LLM çıktısı: yalnızca yapılandırılmış niyet; araç adı veya onay içeremez."""
+    """LLM çıktısı: metinsel niyet; kimlik, koordinat veya araç alanı içeremez."""
 
     model_config = ConfigDict(extra="forbid")
 
     goal: AgentGoal | None = None
     query: str | None = Field(default=None, max_length=200)
-    origin: Coordinate | None = None
-    destination: Coordinate | None = None
-    profile_id: uuid.UUID | None = None
-    place_id: uuid.UUID | None = None
-    latitude: float | None = Field(default=None, ge=-90, le=90)
-    longitude: float | None = Field(default=None, ge=-180, le=180)
+    origin_text: str | None = Field(default=None, max_length=200)
+    destination_text: str | None = Field(default=None, max_length=200)
+    place_reference: str | None = Field(default=None, max_length=200)
     barrier_type: Literal[
         "stairs",
         "broken_elevator",
@@ -163,7 +160,6 @@ class AgentIntent(BaseModel):
     ] | None = None
     description: str | None = Field(default=None, max_length=1000)
     provider_reference: str | None = Field(default=None, max_length=200)
-
 
 class AgentInterpretationOut(BaseModel):
     model_backed: Literal[True] = True
