@@ -161,7 +161,7 @@ async def list_runs(
     return [
         AgentRunHistoryOut(
             id=run.id,
-            goal=run.goal,  # type: ignore[arg-type]
+            goal=run.goal,
             status=run.status,
             created_at=run.created_at,
             executed_at=run.executed_at,
