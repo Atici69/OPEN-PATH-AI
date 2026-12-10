@@ -16,6 +16,7 @@ from app.core.config import settings
 from app.core.db import engine
 from app.core.rate_limit import RateLimitBackendUnavailable, RateLimiter
 from app.modules.admin.router import router as admin_router
+from app.modules.agent.router import router as agent_router
 from app.modules.auth.router import router as auth_router
 from app.modules.barriers.router import router as barriers_router
 from app.modules.me.router import router as me_router
@@ -35,6 +36,7 @@ RATE_LIMIT_POLICIES: dict[str, tuple[str, int, int]] = {
     "POST /v1/auth/email/request": ("auth-email-request", 5, 3600),
     "POST /v1/barriers": ("barrier-create", 20, 60),
     "POST /v1/routes": ("route-create", 30, 60),
+    "POST /v1/agent/plan": ("agent-plan", 20, 60),
 }
 
 
@@ -116,6 +118,7 @@ def create_app() -> FastAPI:
     app.include_router(barriers_router, prefix=settings.api_prefix)
     app.include_router(routes_router, prefix=settings.api_prefix)
     app.include_router(admin_router, prefix=settings.api_prefix)
+    app.include_router(agent_router, prefix=settings.api_prefix)
     app.include_router(organizations_router, prefix=settings.api_prefix)
     app.include_router(organization_admin_router, prefix=settings.api_prefix)
     app.include_router(catalog_router, prefix=settings.api_prefix)
