@@ -40,7 +40,12 @@ async def _post_chat_completion(message: str, locale: str) -> str:
     base_url = settings.agent_model_base_url
     api_key = settings.agent_model_api_key
     model_name = settings.agent_model_name
-    if not base_url or api_key is None or not model_name:
+    if (
+        not base_url
+        or api_key is None
+        or not api_key.get_secret_value()
+        or not model_name
+    ):
         raise AgentModelError("Ajan modeli yapılandırılmamış.", 503)
 
     url = f"{base_url.rstrip('/')}/chat/completions"
