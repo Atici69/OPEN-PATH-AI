@@ -62,7 +62,7 @@ function backendUrl(path: string[], search: string): string {
   return `${API_BASE_URL.replace(/\/$/, "")}/v1/${safePath}${search}`;
 }
 
-export async function proxyRequest(
+async function proxyRequest(
   request: NextRequest,
   context: RouteContext,
 ): Promise<NextResponse> {
