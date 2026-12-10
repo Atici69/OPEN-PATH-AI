@@ -57,7 +57,7 @@ const copy = {
   tr: {
     title: "Yolculuk asistanı",
     intro: "İhtiyacınızı anlatın veya görevi seçin. Planı inceleyip onaylamadan hiçbir yazma işlemi yapılmaz.",
-    login: "Giriş",
+    login: "Giriş", register: "Hesap oluştur", createAccount: "Hesap oluştur", switchToRegister: "Yeni hesabınız yok mu? Kayıt olun", switchToLogin: "Zaten hesabınız var mı? Giriş yapın",
     email: "E-posta",
     password: "Parola",
     signIn: "Giriş yap",
@@ -104,7 +104,7 @@ const copy = {
   en: {
     title: "Journey assistant",
     intro: "Describe your need or choose a task. No write action occurs before you review and approve the plan.",
-    login: "Sign in",
+    login: "Sign in", register: "Create an account", createAccount: "Create account", switchToRegister: "New here? Create an account", switchToLogin: "Already registered? Sign in",
     email: "Email",
     password: "Password",
     signIn: "Sign in",
@@ -151,7 +151,7 @@ const copy = {
   ar: {
     title: "مساعد الرحلة",
     intro: "صف احتياجك أو اختر مهمة. لا يتم تنفيذ أي إجراء يغيّر البيانات قبل مراجعة الخطة والموافقة عليها.",
-    login: "تسجيل الدخول",
+    login: "تسجيل الدخول", register: "إنشاء حساب", createAccount: "إنشاء حساب", switchToRegister: "ليس لديك حساب؟ أنشئ حساباً", switchToLogin: "لديك حساب بالفعل؟ سجّل الدخول",
     email: "البريد الإلكتروني",
     password: "كلمة المرور",
     signIn: "دخول",
@@ -234,6 +234,7 @@ export default function AgentConsole({ initialLocale }: { initialLocale: Locale 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [authenticated, setAuthenticated] = useState(false);
+  const [registering, setRegistering] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -290,6 +291,12 @@ export default function AgentConsole({ initialLocale }: { initialLocale: Locale 
     setBusy(true);
     setError("");
     try {
+      if (registering) {
+        await apiRequest("auth/register", {
+          method: "POST",
+          body: JSON.stringify({ email, password }),
+        });
+      }
       await apiRequest<{ authenticated: boolean }>("auth/login", {
         method: "POST",
         body: JSON.stringify({ email, password }),
@@ -445,7 +452,7 @@ export default function AgentConsole({ initialLocale }: { initialLocale: Locale 
 
         {!authenticated ? (
           <section className="panel" aria-labelledby="login-heading">
-            <h2 id="login-heading">{t.login}</h2>
+            <h2 id="login-heading">{registering ? t.register : t.login}</h2>
             <p>{t.loginHint}</p>
             <form className="agent-form" onSubmit={signIn}>
               <label>
@@ -464,11 +471,15 @@ export default function AgentConsole({ initialLocale }: { initialLocale: Locale 
                   type="password"
                   autoComplete="current-password"
                   required
+                  minLength={registering ? 10 : 1}
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                 />
               </label>
-              <button type="submit" disabled={busy}>{busy ? t.loading : t.signIn}</button>
+              <button type="submit" disabled={busy}>{busy ? t.loading : registering ? t.createAccount : t.signIn}</button>
+              <button type="button" className="button-secondary" onClick={() => setRegistering((value) => !value)} disabled={busy}>
+                {registering ? t.switchToLogin : t.switchToRegister}
+              </button>
             </form>
           </section>
         ) : (
