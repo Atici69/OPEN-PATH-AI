@@ -223,11 +223,9 @@ async def create_route_options(
 ) -> list[RouteRequest]:
     needs = list((route.profile_snapshot or {}).get("needs") or [])
     variants: list[tuple[str, list[str]]] = [("default", needs)]
-    accessible_needs = list(set(needs) | {"no_stairs"})
-    if accessible_needs != needs:
-        variants.append(("accessible", accessible_needs))
-    else:
-        variants.append(("accessible", needs))
+    step_free_needs = list(dict.fromkeys([*needs, "no_stairs"]))
+    if step_free_needs != needs:
+        variants.append(("step_free", step_free_needs))
 
     results: list[RouteRequest] = []
     for label, variant_needs in variants:
