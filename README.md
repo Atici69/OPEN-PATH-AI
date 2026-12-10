@@ -28,7 +28,7 @@ Aşama 1 (hesap, kimlik doğrulama ve erişilebilirlik profili), Aşama 2 (mekâ
 - E-posta doğrulama ve parola sıfırlama için gerçek e-posta sağlayıcısı henüz bağlanmadı.
 - Ajan orkestratörü/uzman ajanlar, LLM entegrasyonu, araç izin listesi ve insan onayı henüz uygulanmadı.
 - Gerçek OSM harita arayüzü, Valhalla/yol ağı, trafik ve toplu taşıma entegrasyonu yok; rota DEMO'dur.
-- Dağıtık hız sınırı, access-token iptal listesi ve otomatik yedekleme henüz yok; refresh-token atomik rotasyon/yeniden kullanım tespiti PR #9 içinde test bekliyor.
+- Dağıtık hız sınırı, access-token iptal listesi ve otomatik yedekleme henüz yok; refresh-token atomik rotasyon/yeniden kullanım tespiti main'de; access-token iptal listesi ayrıca gerekli.
 - Kurum oluşturma/üyelik yönetimi, dosya yükleme güvenliği ve mobil/çevrimdışı istemci henüz yok.
 - Platform resmî erişilebilirlik sertifikası vermez. Gerçek rota sağlayıcısı ve sahadaki doğrulama olmadan güvenli/erişilebilir güzergâh garantisi verilmez.
 
