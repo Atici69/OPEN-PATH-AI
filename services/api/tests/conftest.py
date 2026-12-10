@@ -53,6 +53,7 @@ def clean_database() -> Iterator[None]:
         app.state.rate_limiter.clear_memory()
     with sqlite3.connect(_DB_PATH) as connection:
         for table in (
+            "agent_runs",
             "route_steps",
             "route_requests",
             "barrier_reports",
