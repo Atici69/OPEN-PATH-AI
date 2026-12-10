@@ -14,7 +14,7 @@ Aşama 1 (hesap, kimlik doğrulama ve erişilebilirlik profili), Aşama 2 (mekâ
 | Aşama 2 | Mekân, giriş, erişim özellikleri, kanıt ve durum geçmişi | API mevcut; kanıt doğrulaması rol/kurum yetkisiyle sınırlandırılır |
 | Aşama 3 | Harita kutusu, rota kayıtları, geri bildirim | DEMO; gerçek yol ağı, navigasyon, trafik veya toplu taşıma entegrasyonu yok |
 | Aşama 4 | Engel bildirimi, engel çözümü, rota seçenekleri ve yeniden planlama | API ve testler mevcut; gerçek yol ağı/gerçek zamanlı bildirim yok, rota DEMO |
-| Aşama 5 | Güvenlik tabanı | Redis tabanlı uç/IP hız sınırı ve üretim sırrı/CORS kontrolleri mevcut; access-token iptali, yedek tatbikatı ve operasyonel KVKK işleri açık |
+| Aşama 5 | Güvenlik tabanı | Redis tabanlı hız sınırı, refresh-token tekrar kullanım koruması ve temel üretim kontrolleri mevcut; access-token iptali PR #12 ile geliştiriliyor; yedekleme ve operasyonel KVKK işleri açık |
 | Aşama 6–7 | Erişilebilir web temeli ve TR/EN/AR | Ana sayfada dil seçimi, RTL ve temel klavye erişimi var; tüm ürün akışları çevrilmiş veya WCAG 2.2 AA onaylı değil |
 | Bütünleşik denetim | Kurum izolasyonu, kanıt gizliliği, rota güvenliği | Ek düzeltmeler PR #9 içinde; CI ve birleştirme bekleniyor |
 
@@ -28,7 +28,7 @@ Aşama 1 (hesap, kimlik doğrulama ve erişilebilirlik profili), Aşama 2 (mekâ
 - E-posta doğrulama ve parola sıfırlama için gerçek e-posta sağlayıcısı henüz bağlanmadı.
 - Ajan orkestratörü/uzman ajanlar, LLM entegrasyonu, araç izin listesi ve insan onayı henüz uygulanmadı.
 - Gerçek OSM harita arayüzü, Valhalla/yol ağı, trafik ve toplu taşıma entegrasyonu yok; rota DEMO'dur.
-- Seçili hassas uçlarda Redis tabanlı dağıtık IP hız sınırı var; geliştirmede Redis yoksa bellek içi geri dönüş kullanılır, staging/üretimde Redis erişilemezse istek 503 ile durdurulur. Reverse proxy arkasında güvenilir istemci IP yapılandırması dağıtım öncesi yapılmalıdır. Access-token iptal listesi ve otomatik yedekleme henüz yok; refresh-token atomik rotasyon/yeniden kullanım tespiti main'de.
+- Seçili hassas uçlarda Redis tabanlı dağıtık IP hız sınırı var; geliştirmede Redis yoksa bellek içi geri dönüş kullanılır, staging/üretimde Redis erişilemezse istek 503 ile durdurulur. Reverse proxy arkasında güvenilir istemci IP yapılandırması dağıtım öncesi yapılmalıdır. Access-token iptali ve oturumla ilişkili JWT iptal kontrolü PR #12 üzerinde; otomatik yedekleme henüz yok; refresh-token atomik rotasyon/yeniden kullanım tespiti main'de.
 - Kurum oluşturma/üyelik yönetimi, dosya yükleme güvenliği ve mobil/çevrimdışı istemci henüz yok.
 - Platform resmî erişilebilirlik sertifikası vermez. Gerçek rota sağlayıcısı ve sahadaki doğrulama olmadan güvenli/erişilebilir güzergâh garantisi verilmez.
 
