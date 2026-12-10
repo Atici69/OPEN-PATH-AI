@@ -2,17 +2,16 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime
-from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import User
 from app.models.barriers import BarrierReport
-from app.modules.barriers.schemas import BARRIER_TYPES, SEVERITIES, BarrierCreate, BarrierResolve
+from app.models.places import Place, PlaceEntrance
+from app.modules.barriers.schemas import BARRIER_TYPES, BarrierCreateIn, BarrierResolveIn
 
 ORG_ROLES = {"org_staff", "org_admin", "city_admin", "platform_admin"}
-ADMIN_ROLES = {"city_admin", "platform_admin"}
 
 
 class BarrierError(Exception):
@@ -22,18 +21,39 @@ class BarrierError(Exception):
         self.status_code = status_code
 
 
+def _can_manage(user: User) -> bool:
+    return user.role in ORG_ROLES
+
+
+def _is_expired(barrier: BarrierReport, now: datetime) -> bool:
+    if barrier.expected_resolution_at is None:
+        return False
+    aware = barrier.expected_resolution_at
+    if aware.tzinfo is None:
+        aware = aware.replace(tzinfo=UTC)
+    return aware < now
+
+
 async def create_barrier(
-    session: AsyncSession, user: User, data: BarrierCreate
+    session: AsyncSession, user: User | None, data: BarrierCreateIn
 ) -> BarrierReport:
     if data.barrier_type not in BARRIER_TYPES:
         raise BarrierError("Geçersiz engel türü.", 400)
-    if data.severity not in SEVERITIES:
-        raise BarrierError("Geçersiz şiddet.", 400)
-    if data.place_id is None and (data.latitude is None or data.longitude is None):
+    if data.place_id is not None:
+        place = await session.get(Place, data.place_id)
+        if place is None or place.deleted_at is not None:
+            raise BarrierError("Mekân bulunamadı.", 404)
+    if data.entrance_id is not None:
+        entrance = await session.get(PlaceEntrance, data.entrance_id)
+        if entrance is None or entrance.deleted_at is not None:
+            raise BarrierError("Giriş bulunamadı.", 404)
+        if data.place_id is not None and entrance.place_id != data.place_id:
+            raise BarrierError("Giriş bu mekâna ait değil.", 400)
+    if data.latitude is None and data.place_id is None:
         raise BarrierError("Konum veya mekân gerekli.", 400)
-    # Hız sınırı (DEMO: bellek içi sayaç yok; not olarak audit log).
+
     barrier = BarrierReport(
-        reporter_id=user.id,
+        reporter_id=user.id if user is not None else None,
         place_id=data.place_id,
         entrance_id=data.entrance_id,
         latitude=data.latitude,
@@ -41,6 +61,7 @@ async def create_barrier(
         barrier_type=data.barrier_type,
         description=data.description,
         severity=data.severity,
+        status="active",
         expected_resolution_at=data.expected_resolution_at,
     )
     session.add(barrier)
@@ -49,73 +70,61 @@ async def create_barrier(
     return barrier
 
 
-async def get_barrier(session: AsyncSession, barrier_id: uuid.UUID) -> BarrierReport | None:
-    return await session.get(BarrierReport, barrier_id)
-
-
-def _is_expired(barrier: BarrierReport, now: datetime) -> bool:
-    if barrier.status != "active":
-        return False
-    if barrier.expected_resolution_at is None:
-        return False
-    er = barrier.expected_resolution_at
-    if er.tzinfo is None:
-        er = er.replace(tzinfo=UTC)
-    return er <= now
-
-
-def _effective_status(barrier: BarrierReport, now: datetime) -> str:
-    if barrier.status == "active" and _is_expired(barrier, now):
-        return "expired"
-    return barrier.status
-
-
 async def list_barriers(
     session: AsyncSession,
     *,
-    bbox: str | None = None,
-    place_id: str | None = None,
-    limit: int = 50,
+    min_lat: float | None = None,
+    max_lat: float | None = None,
+    min_lon: float | None = None,
+    max_lon: float | None = None,
+    place_id: uuid.UUID | None = None,
+    status_filter: str | None = "active",
+    limit: int = 100,
 ) -> list[BarrierReport]:
     now = datetime.now(UTC)
     stmt = select(BarrierReport).where(BarrierReport.deleted_at.is_(None))
-    if place_id:
-        try:
-            pid = uuid.UUID(place_id)
-        except ValueError:
-            return []
-        stmt = stmt.where(BarrierReport.place_id == pid)
-    rows = (await session.scalars(stmt.order_by(BarrierReport.created_at.desc()).limit(limit))).all()
-    out = []
-    for b in rows:
-        if _effective_status(b, now) != "active":
-            continue
-        if bbox:
-            try:
-                parts = [float(x) for x in bbox.split(",")]
-                if len(parts) == 4:
-                    min_lat, min_lon, max_lat, max_lon = parts
-                    if b.latitude is None or b.longitude is None:
-                        continue
-                    if not (min_lat <= b.latitude <= max_lat and min_lon <= b.longitude <= max_lon):
-                        continue
-            except ValueError:
-                pass
-        out.append(b)
-    return out
+    if status_filter is not None:
+        stmt = stmt.where(BarrierReport.status == status_filter)
+    if place_id is not None:
+        stmt = stmt.where(BarrierReport.place_id == place_id)
+    if min_lat is not None:
+        stmt = stmt.where(BarrierReport.latitude >= min_lat)
+    if max_lat is not None:
+        stmt = stmt.where(BarrierReport.latitude <= max_lat)
+    if min_lon is not None:
+        stmt = stmt.where(BarrierReport.longitude >= min_lon)
+    if max_lon is not None:
+        stmt = stmt.where(BarrierReport.longitude <= max_lon)
+    stmt = stmt.order_by(BarrierReport.created_at.desc()).limit(limit)
+    rows = (await session.scalars(stmt)).all()
+    result: list[BarrierReport] = []
+    for row in rows:
+        if row.status == "active" and _is_expired(row, now):
+            row.status = "expired"
+            await session.commit()
+            await session.refresh(row)
+        if status_filter is None or row.status == status_filter:
+            result.append(row)
+    return result
+
+
+async def get_barrier(session: AsyncSession, barrier_id: uuid.UUID) -> BarrierReport | None:
+    barrier = await session.get(BarrierReport, barrier_id)
+    if barrier is None or barrier.deleted_at is not None:
+        return None
+    return barrier
 
 
 async def resolve_barrier(
-    session: AsyncSession, user: User, barrier: BarrierReport, data: BarrierResolve
+    session: AsyncSession, user: User, barrier: BarrierReport, data: BarrierResolveIn
 ) -> BarrierReport:
-    if user.role not in ORG_ROLES:
+    if not _can_manage(user):
         raise BarrierError("Bu işlem için yetki yok.", 403)
-    if data.status not in STATUSES:
-        raise BarrierError("Geçersiz durum.", 400)
     barrier.status = data.status
-    if data.status in ("resolved",):
-        barrier.resolved_at = datetime.now(UTC)
-        barrier.resolved_by = user.id
+    barrier.resolved_at = datetime.now(UTC)
+    barrier.resolved_by = user.id
+    if data.note:
+        barrier.description = (barrier.description or "") + f" [Çözüm: {data.note}]"
     await session.commit()
     await session.refresh(barrier)
     return barrier
