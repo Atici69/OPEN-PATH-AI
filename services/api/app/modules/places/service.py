@@ -1,19 +1,29 @@
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import User
-from app.models.places import AccessFeature, Place, PlaceEntrance
+from app.models.places import (
+    AccessFeature,
+    AccessStatusHistory,
+    EvidenceRecord,
+    Place,
+    PlaceEntrance,
+)
 from app.modules.places.schemas import (
+    ACCESS_STATUSES,
     EntranceIn,
     EntranceUpdate,
+    EvidenceIn,
     FeatureIn,
     FeatureUpdate,
     PlaceIn,
     PlaceUpdate,
+    VerifyIn,
 )
 
 ORG_ROLES = {"org_staff", "org_admin", "city_admin", "platform_admin"}
@@ -257,3 +267,167 @@ async def update_feature(
     await session.commit()
     await session.refresh(feature)
     return feature
+
+
+# --- Kanıt (evidence) ---
+
+VERIFIER_ROLES = {"city_admin", "platform_admin", "org_admin"}
+
+
+def _can_verify(user: User) -> bool:
+    return user.role in VERIFIER_ROLES
+
+
+async def create_evidence(
+    session: AsyncSession, user: User, place: Place, data: EvidenceIn
+) -> EvidenceRecord:
+    if data.entrance_id is not None:
+        entrance = await get_entrance(session, data.entrance_id)
+        if entrance is None or entrance.place_id != place.id:
+            raise PlaceError("Giriş bu mekâna ait değil.", 400)
+    if data.feature_id is not None:
+        feature = await get_feature(session, data.feature_id)
+        if feature is None or feature.place_id != place.id:
+            raise PlaceError("Özellik bu mekâna ait değil.", 400)
+    observed = data.observed_at if data.observed_at is not None else datetime.now(UTC)
+    record = EvidenceRecord(
+        place_id=place.id,
+        entrance_id=data.entrance_id,
+        feature_id=data.feature_id,
+        source_type=data.source_type,
+        source_reference=data.source_reference,
+        description=data.description,
+        submitted_by=user.id,
+        observed_at=observed,
+        verification_status="pending",
+    )
+    session.add(record)
+    await session.commit()
+    await session.refresh(record)
+    return record
+
+
+async def list_evidence(session: AsyncSession, place_id: uuid.UUID) -> list[EvidenceRecord]:
+    rows = (
+        await session.scalars(
+            select(EvidenceRecord)
+            .where(EvidenceRecord.place_id == place_id)
+            .order_by(EvidenceRecord.created_at.desc())
+        )
+    ).all()
+    return list(rows)
+
+
+async def get_evidence(session: AsyncSession, evidence_id: uuid.UUID) -> EvidenceRecord | None:
+    return await session.get(EvidenceRecord, evidence_id)
+
+
+async def verify_evidence(
+    session: AsyncSession, user: User, record: EvidenceRecord, data: VerifyIn
+) -> EvidenceRecord:
+    if not _can_verify(user):
+        raise PlaceError("Bu işlem için yetki yok.", 403)
+    if data.verification_status not in ("verified", "rejected", "outdated"):
+        raise PlaceError("Geçersiz doğrulama durumu.", 400)
+    record.verification_status = data.verification_status
+    record.verified_by = user.id
+    record.verified_at = datetime.now(UTC)
+    await session.commit()
+    await session.refresh(record)
+
+    # Durum geçmişi ve yeniden hesaplama (yalnızca özellik kanıtı için).
+    if record.feature_id is not None and data.verification_status == "verified":
+        await recompute_feature_status(session, record.feature_id, user.id, record.id)
+    return record
+
+
+# --- Durum motoru ---
+
+STATUS_PRIORITY = {
+    "inaccessible": 0,
+    "partially_accessible": 1,
+    "accessible": 2,
+}
+
+
+async def recompute_feature_status(
+    session: AsyncSession,
+    feature_id: uuid.UUID,
+    changed_by: uuid.UUID | None,
+    evidence_id: uuid.UUID | None,
+) -> None:
+    feature = await get_feature(session, feature_id)
+    if feature is None:
+        return
+    now = datetime.now(UTC)
+    rows = (
+        await session.scalars(
+            select(EvidenceRecord).where(
+                EvidenceRecord.feature_id == feature_id,
+                EvidenceRecord.verification_status == "verified",
+            )
+        )
+    ).all()
+    # Süresi geçmiş kanıtları çıkar.
+    valid = [r for r in rows if r.expires_at is None or r.expires_at > now]
+    observed = [r for r in valid if r.observed_at <= now]
+
+    previous = feature.status
+    new_status = "unknown"
+    if not observed:
+        # Doğrulanmamış bildirim var mı?
+        pending = (
+            await session.scalars(
+                select(EvidenceRecord).where(
+                    EvidenceRecord.feature_id == feature_id,
+                    EvidenceRecord.verification_status == "pending",
+                )
+            )
+        ).all()
+        if pending:
+            new_status = "pending_verification"
+        else:
+            new_status = "unknown"
+    else:
+        # Çelişki kontrolü: aynı özellik için farklı durum iddiaları.
+        # Kanıt açıklamasından durum çıkarılamaz; kanıtın kendisi bir durum taşımaz.
+        # Bu aşamada kanıt yalnızca "destek" sağlar; durum kanıt türüne göre belirlenir.
+        # Basit kural: kanıt varsa ve süresi geçmemişse "pending_verification" yerine
+        # kanıt kaynağına göre durum atanır. Gerçek durum kararı yetkili doğrulayıcıya aittir;
+        # otomatik atama yalnızca açıkça geçici/tadilat notlarında yapılır.
+        lowered = " ".join((r.description or "") for r in observed).lower()
+        if "geçici" in lowered or "temporary" in lowered or "closed" in lowered:
+            new_status = "temporarily_closed"
+        elif "tadilat" in lowered or "reconstruction" in lowered or "repair" in lowered:
+            new_status = "under_reconstruction"
+        else:
+            # Kanıt var ama açık durum belirtilmemiş: doğrulanmış kanıt destekliyor,
+            # yetkili atama beklenir → pending_verification yerine unknown korunur.
+            new_status = previous if previous in ACCESS_STATUSES else "unknown"
+
+    # Çelişki: aynı özellik için doğrulanmış kanıtlar birbirine zıt iddia taşıyorsa.
+    # (Bu aşamada otomatik çelişki tespiti description anahtar kelimelerine dayanır.)
+    # Basit: birden fazla doğrulanmış kanıt varsa ve durumlar çelişiyorsa conflicting.
+    if (
+        len(observed) >= 2
+        and previous not in ("unknown", "pending_verification")
+        and new_status not in ("unknown", "pending_verification")
+        and previous != new_status
+    ):
+        new_status = "conflicting"
+
+    if new_status != previous:
+        feature.status = new_status
+        history = AccessStatusHistory(
+            place_id=feature.place_id,
+            entrance_id=feature.entrance_id,
+            feature_id=feature.id,
+            previous_status=previous,
+            new_status=new_status,
+            reason="Kanıt doğrulaması sonrası yeniden hesaplama",
+            evidence_id=evidence_id,
+            changed_by=changed_by,
+        )
+        session.add(history)
+        await session.commit()
+        await session.refresh(feature)

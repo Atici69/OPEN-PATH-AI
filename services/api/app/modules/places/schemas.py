@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -127,8 +128,6 @@ class FeatureIn(BaseModel):
     entrance_id: uuid.UUID | None = None
     feature_type: str = Field(min_length=1, max_length=64)
     status: str = Field(default="unknown", min_length=1, max_length=32)
-    description: str | None = Field(default=None, max_length=1000)
-    measurements: dict[str, Any] | None = None
 
     @field_validator("feature_type")
     @classmethod
@@ -143,15 +142,14 @@ class FeatureIn(BaseModel):
         if value not in ACCESS_STATUSES:
             raise ValueError(f"Bilinmeyen durum: {value}")
         return value
+    description: str | None = Field(default=None, max_length=1000)
+    measurements: dict[str, Any] | None = None
 
 
 class FeatureUpdate(BaseModel):
     entrance_id: uuid.UUID | None = None
     feature_type: str | None = Field(default=None, min_length=1, max_length=64)
     status: str | None = Field(default=None, min_length=1, max_length=32)
-    description: str | None = Field(default=None, max_length=1000)
-    measurements: dict[str, Any] | None = None
-    is_active: bool | None = None
 
     @field_validator("feature_type")
     @classmethod
@@ -166,6 +164,9 @@ class FeatureUpdate(BaseModel):
         if value is not None and value not in ACCESS_STATUSES:
             raise ValueError(f"Bilinmeyen durum: {value}")
         return value
+    description: str | None = Field(default=None, max_length=1000)
+    measurements: dict[str, Any] | None = None
+    is_active: bool | None = None
 
 
 class FeatureOut(BaseModel):
@@ -179,3 +180,64 @@ class FeatureOut(BaseModel):
     description: str | None
     measurements: dict[str, Any] | None
     is_active: bool
+
+
+# --- Kanıt (evidence) ---
+
+EVIDENCE_SOURCES = (
+    "official",
+    "provider",
+    "user_report",
+    "photo",
+    "inspection",
+    "imported",
+)
+
+VERIFICATION_STATUSES = ("pending", "verified", "rejected", "outdated")
+
+
+class EvidenceIn(BaseModel):
+    entrance_id: uuid.UUID | None = None
+    feature_id: uuid.UUID | None = None
+    source_type: str = Field(min_length=1, max_length=32)
+    source_reference: str | None = Field(default=None, max_length=500)
+    description: str | None = Field(default=None, max_length=2000)
+    observed_at: datetime | None = None
+
+    @field_validator("source_type")
+    @classmethod
+    def known_source(cls, value: str) -> str:
+        if value not in EVIDENCE_SOURCES:
+            raise ValueError(f"Bilinmeyen kanıt kaynağı: {value}")
+        return value
+
+
+class EvidenceOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    place_id: uuid.UUID
+    entrance_id: uuid.UUID | None
+    feature_id: uuid.UUID | None
+    source_type: str
+    source_reference: str | None
+    description: str | None
+    submitted_by: uuid.UUID | None
+    observed_at: Any
+    created_at: Any
+    expires_at: Any
+    verification_status: str
+    verified_by: uuid.UUID | None
+    verified_at: Any
+
+
+class VerifyIn(BaseModel):
+    verification_status: str = Field(min_length=1, max_length=16)
+    reason: str | None = Field(default=None, max_length=500)
+
+    @field_validator("verification_status")
+    @classmethod
+    def known_status(cls, value: str) -> str:
+        if value not in VERIFICATION_STATUSES:
+            raise ValueError(f"Bilinmeyen doğrulama durumu: {value}")
+        return value
