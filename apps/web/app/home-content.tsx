@@ -13,7 +13,7 @@ const messages = {
     places: "Mekânlar, girişler ve doğrulanmış erişim bilgileri", routes: "İhtiyaçlara göre rota önerileri",
     barriers: "Engel bildirimleri ve alternatifler",
     note: "Erişilebilirlik bilgisi doğrulanmadıysa bilinmiyor olarak gösterilir. Rota önerileri garanti değildir.",
-    footer: "Access Without Barriers", skip: "Ana içeriğe geç",
+    footer: "Access Without Barriers", skip: "Ana içeriğe geç", agent: "Yolculuk asistanını aç",
   },
   en: {
     language: "Language / Dil", eyebrow: "Accessible living and mobility", title: "OPEN PATH AI",
@@ -23,7 +23,7 @@ const messages = {
     places: "Places, entrances, and verified access information", routes: "Route suggestions based on individual needs",
     barriers: "Barrier reports and alternatives",
     note: "Unverified accessibility information is shown as unknown. Route suggestions are not guarantees.",
-    footer: "Access Without Barriers", skip: "Skip to main content",
+    footer: "Access Without Barriers", skip: "Skip to main content", agent: "Open journey assistant",
   },
   ar: {
     language: "اللغة / Language", eyebrow: "حياة وتنقّل يسهل الوصول إليهما", title: "OPEN PATH AI",
@@ -33,7 +33,7 @@ const messages = {
     places: "الأماكن والمداخل ومعلومات الوصول الموثّقة", routes: "اقتراحات مسارات وفق الاحتياجات الفردية",
     barriers: "بلاغات العوائق والبدائل",
     note: "تُعرض معلومات إمكانية الوصول غير المؤكدة على أنها غير معروفة. اقتراحات المسارات ليست ضماناً.",
-    footer: "الوصول دون عوائق", skip: "انتقل إلى المحتوى الرئيسي",
+    footer: "الوصول دون عوائق", skip: "انتقل إلى المحتوى الرئيسي", agent: "افتح مساعد الرحلة",
   },
 } satisfies Record<Locale, Record<string, string>>;
 
@@ -71,7 +71,7 @@ export default function HomeContent({ reachable, initialLocale }: {
       <main id="main" tabIndex={-1}>
         <p className="eyebrow">{t.eyebrow}</p>
         <h1>{t.title}</h1>
-        <p className="lead">{t.lead}</p>
+        <p className="lead">{t.lead}</p>\n        <a className="agent-link" href="/agent">{t.agent}</a>
         <section aria-labelledby="status-heading" className="panel">
           <h2 id="status-heading">{t.statusHeading}</h2>
           <p className="status" role="status" aria-live="polite" aria-atomic="true">
