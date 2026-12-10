@@ -48,7 +48,9 @@ def create_access_token(subject: str, role: str) -> tuple[str, int]:
         "exp": now + timedelta(seconds=expires_in),
         "jti": secrets.token_urlsafe(16),
     }
-    return jwt.encode(payload, settings.secret_key, algorithm=ALGORITHM), expires_in
+    encoded: str | bytes = jwt.encode(payload, settings.secret_key, algorithm=ALGORITHM)
+    token = encoded.decode("utf-8") if isinstance(encoded, bytes) else encoded
+    return token, expires_in
 
 
 def decode_access_token(token: str) -> dict[str, object]:
