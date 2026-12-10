@@ -30,6 +30,7 @@ Aşama 1 (hesap, kimlik doğrulama ve erişilebilirlik profili), Aşama 2 (mekâ
 - Valhalla yapılandırılırsa gerçek yaya yol ağı güzergâhı alınabilir; boş bırakılırsa demo motoru çalışır. Valhalla yaya rotası basamaksız erişim, kaldırım veya asansör garantisi vermez; bu tür ihtiyaçlar doğrulanmadan rota sunulmaz.
 - Seçili hassas uçlarda Redis tabanlı dağıtık IP hız sınırı var; geliştirmede Redis yoksa bellek içi geri dönüş kullanılır, staging/üretimde Redis erişilemezse istek 503 ile durdurulur. Reverse proxy arkasında güvenilir istemci IP yapılandırması dağıtım öncesi yapılmalıdır. Access-token iptali ve oturumla ilişkili JWT iptal kontrolü main'de; otomatik yedekleme henüz yok; refresh-token atomik rotasyon/yeniden kullanım tespiti main'de.
 - Kurum oluşturma ve mevcut kullanıcılarla personel üyeliği yönetimi main'de. E-posta daveti/kurum davet akışı, dosya yükleme güvenliği ve mobil/çevrimdışı istemci henüz yok.
+- `/agent` çalışma alanı PR #19 ile geliştiriliyor; oturum belirteçleri tarayıcıda localStorage yerine HttpOnly çerezlerde tutulur. Erişim ve yenileme belirteçleri aynı-origin sunucu proxy'si üzerinden yönetilir.
 - Harici model kullanımı için `AGENT_MODEL_BASE_URL`, `AGENT_MODEL_API_KEY` ve `AGENT_MODEL_NAME` birlikte tanımlanmalıdır. Model isteği öncesi kullanıcı onayı zorunludur; model yalnızca niyet taslağı üretir ve araçları doğrudan çağıramaz.
 - Platform resmî erişilebilirlik sertifikası vermez. Gerçek rota sağlayıcısı ve sahadaki doğrulama olmadan güvenli/erişilebilir güzergâh garantisi verilmez.
 
