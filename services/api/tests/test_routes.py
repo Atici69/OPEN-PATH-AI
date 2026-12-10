@@ -2,6 +2,7 @@
 
 import sqlite3
 
+import pytest
 from fastapi.testclient import TestClient
 
 PASSWORD = "GucluParola123"
@@ -208,3 +209,112 @@ def test_route_options_do_not_duplicate_existing_step_free_constraint(client: Te
     )
     assert response.status_code == 200
     assert len(response.json()) == 1
+
+
+def test_valhalla_provider_persists_geometry_and_marks_accessibility_unknown(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    token = _user_token(client, "valhalla-route@example.com")
+    monkeypatch.setattr(settings, "valhalla_base_url", "http://valhalla.test")
+
+    async def fake_fetch(
+        origin_lat: float, origin_lon: float, dest_lat: float, dest_lon: float
+    ) -> dict[str, object]:
+        return {
+            "trip": {
+                "legs": [
+                    {
+                        "shape": "AAAA",
+                        "summary": {"length": 1.2, "time": 600},
+                        "maneuvers": [
+                            {
+                                "instruction": "Continue along the pedestrian path",
+                                "length": 1.2,
+                                "time": 600,
+                            }
+                        ],
+                    }
+                ]
+            }
+        }
+
+    monkeypatch.setattr(route_service, "_fetch_valhalla_route", fake_fetch)
+    response = client.post(
+        "/v1/routes",
+        json={
+            "origin_latitude": 41.0,
+            "origin_longitude": 29.0,
+            "destination_latitude": 41.01,
+            "destination_longitude": 29.01,
+            "needs": [],
+        },
+        headers=_headers(token),
+    )
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert body["profile_snapshot"]["provider"] == "valhalla"
+    assert body["profile_snapshot"]["accessibility_status"] == "not_verified"
+    assert len(body["geometry"]) == 2
+    assert body["steps"][0]["instruction"] == "Continue along the pedestrian path"
+    assert body["steps"][0]["distance_m"] == 1200.0
+
+
+def test_valhalla_provider_does_not_claim_step_free_access(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    token = _user_token(client, "valhalla-stepfree@example.com")
+    monkeypatch.setattr(settings, "valhalla_base_url", "http://valhalla.test")
+    response = client.post(
+        "/v1/routes",
+        json={
+            "origin_latitude": 41.0,
+            "origin_longitude": 29.0,
+            "destination_latitude": 41.01,
+            "destination_longitude": 29.01,
+            "needs": ["no_stairs"],
+        },
+        headers=_headers(token),
+    )
+    assert response.status_code == 422
+    assert "basamaksız erişimi doğrulamaz" in response.text
+
+
+def test_valhalla_route_replan_requires_barrier_aware_provider(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    token = _user_token(client, "valhalla-replan@example.com")
+    monkeypatch.setattr(settings, "valhalla_base_url", "http://valhalla.test")
+
+    async def fake_fetch(
+        origin_lat: float, origin_lon: float, dest_lat: float, dest_lon: float
+    ) -> dict[str, object]:
+        return {
+            "trip": {
+                "legs": [
+                    {
+                        "shape": "AAAA",
+                        "summary": {"length": 1.2, "time": 600},
+                        "maneuvers": [{"instruction": "Continue", "length": 1.2, "time": 600}],
+                    }
+                ]
+            }
+        }
+
+    monkeypatch.setattr(route_service, "_fetch_valhalla_route", fake_fetch)
+    created = client.post(
+        "/v1/routes",
+        json={
+            "origin_latitude": 41.0,
+            "origin_longitude": 29.0,
+            "destination_latitude": 41.01,
+            "destination_longitude": 29.01,
+            "needs": [],
+        },
+        headers=_headers(token),
+    )
+    assert created.status_code == 201, created.text
+    replanned = client.post(
+        f"/v1/routes/{created.json()['id']}/replan", headers=_headers(token)
+    )
+    assert replanned.status_code == 422
+    assert "yeniden planlama henüz yapılandırılmadı" in replanned.text
