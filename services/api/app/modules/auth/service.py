@@ -6,11 +6,19 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.models import AccessProfile, AuditLog, AuthToken, RefreshToken, User, UserPreference
+from app.models import (
+    AccessProfile,
+    AuditLog,
+    AuthToken,
+    RefreshToken,
+    RevokedAccessToken,
+    User,
+    UserPreference,
+)
 from app.modules.auth import security
 
 INVALID_CREDENTIALS = "E-posta veya parola hatalı."
@@ -33,6 +41,41 @@ async def _audit(
     session: AsyncSession, action: str, actor_id: uuid.UUID | None, **meta: object
 ) -> None:
     session.add(AuditLog(action=action, actor_id=actor_id, meta=dict(meta)))
+
+
+async def _revoke_refresh_row(
+    session: AsyncSession, row: RefreshToken, now: datetime
+) -> None:
+    row.revoked_at = now
+    if (
+        row.access_jti
+        and row.access_expires_at is not None
+        and security.as_utc(row.access_expires_at) > now
+    ):
+        session.add(
+            RevokedAccessToken(
+                jti=row.access_jti,
+                user_id=row.user_id,
+                expires_at=row.access_expires_at,
+            )
+        )
+
+
+async def _revoke_active_sessions(
+    session: AsyncSession, user_id: uuid.UUID, now: datetime
+) -> None:
+    rows = (
+        await session.scalars(
+            select(RefreshToken).where(
+                RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None)
+            )
+        )
+    ).all()
+    for row in rows:
+        await _revoke_refresh_row(session, row, now)
+    await session.execute(
+        delete(RevokedAccessToken).where(RevokedAccessToken.expires_at <= now)
+    )
 
 
 async def register(session: AsyncSession, email: str, password: str) -> User:
@@ -100,6 +143,9 @@ async def issue_tokens(
     user_agent: str | None = None,
 ) -> tuple[str, str, int]:
     access_token, expires_in = security.create_access_token(str(user.id), user.role)
+    access_claims = security.decode_access_token(access_token)
+    access_jti = str(access_claims["jti"])
+    access_expires_at = datetime.now(UTC) + timedelta(seconds=expires_in)
     raw_refresh = security.new_refresh_token()
     session.add(
         RefreshToken(
@@ -108,6 +154,8 @@ async def issue_tokens(
             device_name=device_name,
             user_agent=user_agent[:255] if user_agent else None,
             expires_at=datetime.now(UTC) + timedelta(days=settings.refresh_token_days),
+            access_jti=access_jti,
+            access_expires_at=access_expires_at,
         )
     )
     await session.commit()
@@ -130,11 +178,7 @@ async def rotate_refresh_token(session: AsyncSession, raw_token: str) -> tuple[s
     if stored.revoked_at is not None:
         # Reuse of a rotated token signals possible theft. There is no token
         # family column yet, so revoke every active session for this account.
-        await session.execute(
-            update(RefreshToken)
-            .where(RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None))
-            .values(revoked_at=now)
-        )
+        await _revoke_active_sessions(session, user_id, now)
         await _audit(session, "auth.refresh_reuse_detected", user_id)
         await session.commit()
         raise AuthError(
@@ -161,18 +205,29 @@ async def rotate_refresh_token(session: AsyncSession, raw_token: str) -> tuple[s
     )
     if result.rowcount != 1:
         await session.rollback()
-        await session.execute(
-            update(RefreshToken)
-            .where(RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None))
-            .values(revoked_at=now)
-        )
+        await _revoke_active_sessions(session, user_id, now)
         await _audit(session, "auth.refresh_reuse_detected", user_id)
         await session.commit()
         raise AuthError(
             "Yenileme belirteci yeniden kullanılmış; oturumlar kapatıldı.", status_code=401
         )
 
+    if (
+        stored.access_jti
+        and stored.access_expires_at is not None
+        and security.as_utc(stored.access_expires_at) > now
+    ):
+        session.add(
+            RevokedAccessToken(
+                jti=stored.access_jti,
+                user_id=user_id,
+                expires_at=stored.access_expires_at,
+            )
+        )
     access_token, expires_in = security.create_access_token(str(user.id), user.role)
+    access_claims = security.decode_access_token(access_token)
+    access_jti = str(access_claims["jti"])
+    access_expires_at = now + timedelta(seconds=expires_in)
     raw_refresh = security.new_refresh_token()
     session.add(
         RefreshToken(
@@ -181,6 +236,8 @@ async def rotate_refresh_token(session: AsyncSession, raw_token: str) -> tuple[s
             device_name=device_name,
             user_agent=user_agent[:255] if user_agent else None,
             expires_at=now + timedelta(days=settings.refresh_token_days),
+            access_jti=access_jti,
+            access_expires_at=access_expires_at,
         )
     )
     await session.commit()
@@ -192,7 +249,7 @@ async def revoke_refresh_token(session: AsyncSession, raw_token: str) -> None:
     stored = await session.scalar(select(RefreshToken).where(RefreshToken.token_hash == token_hash))
     if stored is None or stored.revoked_at is not None:
         return
-    stored.revoked_at = datetime.now(UTC)
+    await _revoke_refresh_row(session, stored, datetime.now(UTC))
     await session.commit()
 
 
@@ -268,11 +325,7 @@ async def reset_password(session: AsyncSession, raw_token: str, new_password: st
     user.password_hash = security.hash_password(new_password)
     user.failed_login_count = 0
     user.locked_until = None
-    await session.execute(
-        update(RefreshToken)
-        .where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))
-        .values(revoked_at=now)
-    )
+    await _revoke_active_sessions(session, user.id, now)
     await _audit(session, "auth.password_reset", user.id)
     await session.commit()
 
@@ -299,7 +352,8 @@ async def revoke_session(session: AsyncSession, user: User, session_id: str) -> 
     if stored is None or stored.user_id != user.id:
         raise AuthError("Oturum bulunamadı.", status_code=404)
     if stored.revoked_at is None:
-        stored.revoked_at = datetime.now(UTC)
+        now = datetime.now(UTC)
+        await _revoke_refresh_row(session, stored, now)
         await _audit(session, "auth.session_revoked", user.id, session_id=str(stored.id))
         await session.commit()
 
@@ -310,11 +364,7 @@ async def delete_account(session: AsyncSession, user: User) -> None:
     user.is_active = False
     # E-posta adresini serbest bırak; kişisel veri tutma.
     user.email = f"deleted+{user.id}@invalid.local"
-    await session.execute(
-        update(RefreshToken)
-        .where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))
-        .values(revoked_at=now)
-    )
+    await _revoke_active_sessions(session, user.id, now)
     await _audit(session, "account.deleted", user.id)
     await session.commit()
 
