@@ -5,7 +5,6 @@ from __future__ import annotations
 import hashlib
 import time
 from collections import defaultdict
-from typing import Any
 
 from redis.asyncio import Redis
 
@@ -29,7 +28,7 @@ class RateLimiter:
     def __init__(self, redis_client: Redis | None, environment: str) -> None:
         self.redis = redis_client
         self.environment = environment
-        self._memory: dict[str, list[float]] = defaultdict(list)
+        self._memory: dict[str, tuple[int, float]] = {}
 
     @staticmethod
     def client_key(client_host: str, policy: str, bucket: int) -> str:
@@ -45,19 +44,25 @@ class RateLimiter:
             if self.environment != "dev":
                 raise RateLimitBackendUnavailable from error
             now = time.monotonic()
-            bucket = self._memory[key]
-            cutoff = now - window_seconds
-            bucket[:] = [timestamp for timestamp in bucket if timestamp > cutoff]
-            if len(bucket) >= limit:
-                retry_after = max(1, int(window_seconds - (now - bucket[0])))
-                return False, retry_after
-            bucket.append(now)
+            count, expires_at = self._memory.get(key, (0, 0.0))
+            if now >= expires_at:
+                count, expires_at = 0, now + window_seconds
+            count += 1
+            self._memory[key] = (count, expires_at)
+            if len(self._memory) > 10_000:
+                self._memory = {
+                    item_key: item
+                    for item_key, item in self._memory.items()
+                    if item[1] > now
+                }
+            if count > limit:
+                return False, max(1, int(expires_at - now))
             return True, 0
 
         if count <= limit:
             return True, 0
-        ttl = int(await self.redis.ttl(key))
-        return False, max(1, ttl)
+        retry_after = window_seconds - (int(time.time()) % window_seconds)
+        return False, max(1, retry_after)
 
     def clear_memory(self) -> None:
         """Clear only the development fallback; used by isolated tests."""
