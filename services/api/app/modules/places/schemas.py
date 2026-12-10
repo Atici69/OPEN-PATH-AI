@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import uuid
+from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 CATEGORY_VALUES = (
     "hospital",
@@ -12,6 +13,28 @@ CATEGORY_VALUES = (
     "transport",
     "education",
     "other",
+)
+
+FEATURE_TYPES = (
+    "ramp",
+    "elevator",
+    "stairs",
+    "door",
+    "toilet",
+    "parking",
+    "tactile_path",
+    "hearing_support",
+)
+
+ACCESS_STATUSES = (
+    "unknown",
+    "accessible",
+    "partially_accessible",
+    "inaccessible",
+    "temporarily_closed",
+    "under_reconstruction",
+    "pending_verification",
+    "conflicting",
 )
 
 
@@ -64,3 +87,95 @@ class PlaceOut(BaseModel):
 class PlaceListOut(BaseModel):
     items: list[PlaceOut]
     total: int
+
+
+# --- Girişler (entrances) ---
+
+class EntranceIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    description: str | None = Field(default=None, max_length=1000)
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+    is_public: bool = True
+
+
+class EntranceUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    description: str | None = Field(default=None, max_length=1000)
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+    is_public: bool | None = None
+    is_active: bool | None = None
+
+
+class EntranceOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    place_id: uuid.UUID
+    name: str
+    description: str | None
+    latitude: float | None
+    longitude: float | None
+    is_public: bool
+    is_active: bool
+
+
+# --- Erişim özellikleri (features) ---
+
+class FeatureIn(BaseModel):
+    entrance_id: uuid.UUID | None = None
+    feature_type: str = Field(min_length=1, max_length=64)
+    status: str = Field(default="unknown", min_length=1, max_length=32)
+    description: str | None = Field(default=None, max_length=1000)
+    measurements: dict[str, Any] | None = None
+
+    @field_validator("feature_type")
+    @classmethod
+    def known_feature_type(cls, value: str) -> str:
+        if value not in FEATURE_TYPES:
+            raise ValueError(f"Bilinmeyen özellik türü: {value}")
+        return value
+
+    @field_validator("status")
+    @classmethod
+    def known_status(cls, value: str) -> str:
+        if value not in ACCESS_STATUSES:
+            raise ValueError(f"Bilinmeyen durum: {value}")
+        return value
+
+
+class FeatureUpdate(BaseModel):
+    entrance_id: uuid.UUID | None = None
+    feature_type: str | None = Field(default=None, min_length=1, max_length=64)
+    status: str | None = Field(default=None, min_length=1, max_length=32)
+    description: str | None = Field(default=None, max_length=1000)
+    measurements: dict[str, Any] | None = None
+    is_active: bool | None = None
+
+    @field_validator("feature_type")
+    @classmethod
+    def known_feature_type(cls, value: str | None) -> str | None:
+        if value is not None and value not in FEATURE_TYPES:
+            raise ValueError(f"Bilinmeyen özellik türü: {value}")
+        return value
+
+    @field_validator("status")
+    @classmethod
+    def known_status(cls, value: str | None) -> str | None:
+        if value is not None and value not in ACCESS_STATUSES:
+            raise ValueError(f"Bilinmeyen durum: {value}")
+        return value
+
+
+class FeatureOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    place_id: uuid.UUID
+    entrance_id: uuid.UUID | None
+    feature_type: str
+    status: str
+    description: str | None
+    measurements: dict[str, Any] | None
+    is_active: bool
