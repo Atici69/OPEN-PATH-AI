@@ -54,13 +54,14 @@ async def _place_accessible(
 ) -> bool:
     if place.is_active is False:
         return False
-    # Erişim durumu kontrolü.
     from app.models.places import AccessFeature
 
     features = (
         await session.scalars(
             select(AccessFeature).where(
-                AccessFeature.place_id == place.id, AccessFeature.deleted_at.is_(None)
+                AccessFeature.place_id == place.id,
+                AccessFeature.deleted_at.is_(None),
+                AccessFeature.is_active.is_(True),
             )
         )
     ).all()
@@ -99,7 +100,6 @@ async def create_route(
     session.add(route)
     await session.flush()
 
-    # Aday mekânlar: başlangıç-bitiş kutusu (küçük marj).
     min_lat = min(origin_lat, dest_lat) - 0.02
     max_lat = max(origin_lat, dest_lat) + 0.02
     min_lon = min(origin_lon, dest_lon) - 0.02
@@ -115,14 +115,12 @@ async def create_route(
         if await _place_accessible(session, place, needs):
             accessible.append(place)
 
-    # Mesafeye göre sırala.
     accessible.sort(
         key=lambda p: _haversine(
             origin_lat, origin_lon, float(p.latitude or 0.0), float(p.longitude or 0.0)
         )
     )
 
-    # Adımları oluştur.
     steps: list[RouteStep] = []
     order = 1
     cursor_lat, cursor_lon = origin_lat, origin_lon
@@ -154,7 +152,6 @@ async def create_route(
         order += 1
         cursor_lat, cursor_lon = float(place.latitude or 0.0), float(place.longitude or 0.0)
 
-    # Son adım: hedefe ulaş.
     final_dist = _haversine(cursor_lat, cursor_lon, dest_lat, dest_lon)
     final_step = RouteStep(
         route_id=route.id,
@@ -233,19 +230,17 @@ async def create_route_options(
 async def replan_route(session: AsyncSession, route: RouteRequest) -> RouteRequest:
     needs = list((route.profile_snapshot or {}).get("needs") or [])
     excluded: set[uuid.UUID] = set()
-    try:
-        from app.modules.barriers import service as barrier_service
+    from app.modules.barriers import service as barrier_service
 
-        barriers = await barrier_service.list_barriers(session, status_filter="active", limit=500)
-    except Exception:
-        barriers = []
+    barriers = await barrier_service.list_barriers(session, status_filter="active", limit=500)
     for barrier in barriers:
         if barrier.place_id is not None:
             excluded.add(barrier.place_id)
         if barrier.entrance_id is not None:
-            # Map entrance to place via query.
-            pass
-    # Also exclude places referenced in original steps that have active barriers.
+            entrance = await session.get(PlaceEntrance, barrier.entrance_id)
+            if entrance is not None and entrance.deleted_at is None:
+                excluded.add(entrance.place_id)
+
     return await create_route(
         session,
         route.user_id,
