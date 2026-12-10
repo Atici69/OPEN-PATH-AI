@@ -45,13 +45,15 @@ def _owns(user: User, place: Place) -> bool:
     if user.role in ADMIN_ROLES:
         return True
     if place.organization_id is None:
-        return user.role in ORG_ROLES
+        return False
     return bool(place.organization_id == user.organization_id)
 
 
 async def create_place(session: AsyncSession, user: User, data: PlaceIn) -> Place:
     if not _can_manage(user):
         raise PlaceError("Bu işlem için yetki yok.", 403)
+    if user.role not in ADMIN_ROLES and user.organization_id is None:
+        raise PlaceError("Mekân oluşturmak için bir kuruma bağlı olmalısınız.", 403)
     if (
         data.organization_id is not None
         and user.role not in ADMIN_ROLES
