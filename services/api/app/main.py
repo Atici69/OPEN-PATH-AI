@@ -1,5 +1,7 @@
 """FastAPI uygulaması."""
 
+# ruff: noqa: I001
+
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from time import time
