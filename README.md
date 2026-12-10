@@ -10,11 +10,22 @@ Hiçbir özellik "tamam" sayılmaz; aşağıdaki tablo gerçek durumu gösterir.
 
 | Bilet | İş | Durum |
 |-------|----|-------|
-| OP-1 | Monorepo iskeleti, compose, `/health` | Hazır |
-| OP-2 | Alembic migration altyapısı (ileri + geri) | Hazır |
+| OP-1 | Monorepo iskeleti, compose, `/health` | Hazır (compose denenmedi) |
+| OP-2 | Alembic migration altyapısı (ileri + geri) | Hazır (SQLite üzerinde) |
 | OP-3 | CI: lint, tip kontrolü, test | Hazır |
 | OP-4 | Sır yönetimi ve sır taraması | Hazır |
 | OP-5+ | Kimlik, profil, mekân, rota, ajan | Başlamadı |
+
+## Belgeler
+
+| Belge | İçerik |
+|-------|--------|
+| [Özet ve kararlar](docs/00-ozet-ve-kararlar.md) | Kısa özet, açık kararlar |
+| [Rapor 1 — Mevcut durum](docs/rapor-1-mevcut-durum.md) | Depo denetimi ve bulgular |
+| [Rapor 2 — Hedef mimari](docs/rapor-2-hedef-mimari.md) | Klasör, backend, veritabanı, API, ajan mimarisi |
+| [Rapor 3 — GAP analizi](docs/rapor-3-gap-analizi.md) | 24 özellik, ihtiyaç ve büyüklük |
+| [Rapor 4 — İlk uygulama planı](docs/rapor-4-ilk-uygulama-plani.md) | Biletler, sprintler, kabul kriterleri |
+| [Rapor 5 — Risk ve güvenlik](docs/rapor-5-risk-ve-guvenlik.md) | Risk kaydı, güvenlik tabanı, lisans |
 
 ## Yapı
 
