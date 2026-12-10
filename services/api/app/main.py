@@ -37,6 +37,7 @@ RATE_LIMIT_POLICIES: dict[str, tuple[str, int, int]] = {
     "POST /v1/barriers": ("barrier-create", 20, 60),
     "POST /v1/routes": ("route-create", 30, 60),
     "POST /v1/agent/plan": ("agent-plan", 20, 60),
+    "POST /v1/agent/interpret": ("agent-interpret", 10, 60),
 }
 
 
