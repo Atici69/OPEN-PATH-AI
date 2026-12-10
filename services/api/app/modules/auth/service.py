@@ -167,7 +167,9 @@ async def rotate_refresh_token(session: AsyncSession, raw_token: str) -> tuple[s
         )
         await _audit(session, "auth.refresh_reuse_detected", user_id)
         await session.commit()
-        raise AuthError("Yenileme belirteci yeniden kullanılmış; oturumlar kapatıldı.", status_code=401)
+        raise AuthError(
+            "Yenileme belirteci yeniden kullanılmış; oturumlar kapatıldı.", status_code=401
+        )
 
     access_token, expires_in = security.create_access_token(str(user.id), user.role)
     raw_refresh = security.new_refresh_token()
