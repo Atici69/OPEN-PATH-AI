@@ -52,6 +52,12 @@ def _owns(user: User, place: Place) -> bool:
 async def create_place(session: AsyncSession, user: User, data: PlaceIn) -> Place:
     if not _can_manage(user):
         raise PlaceError("Bu işlem için yetki yok.", 403)
+    if (
+        data.organization_id is not None
+        and user.role not in ADMIN_ROLES
+        and data.organization_id != user.organization_id
+    ):
+        raise PlaceError("Başka bir kurum adına mekân oluşturamazsınız.", 403)
     place = Place(
         organization_id=(
             data.organization_id if data.organization_id is not None else user.organization_id
@@ -163,7 +169,10 @@ async def list_entrances(session: AsyncSession, place_id: uuid.UUID) -> list[Pla
     rows = (
         await session.scalars(
             select(PlaceEntrance).where(
-                PlaceEntrance.place_id == place_id, PlaceEntrance.deleted_at.is_(None)
+                PlaceEntrance.place_id == place_id,
+                PlaceEntrance.deleted_at.is_(None),
+                PlaceEntrance.is_active.is_(True),
+                PlaceEntrance.is_public.is_(True),
             )
         )
     ).all()
@@ -230,7 +239,9 @@ async def list_features(session: AsyncSession, place_id: uuid.UUID) -> list[Acce
     rows = (
         await session.scalars(
             select(AccessFeature).where(
-                AccessFeature.place_id == place_id, AccessFeature.deleted_at.is_(None)
+                AccessFeature.place_id == place_id,
+                AccessFeature.deleted_at.is_(None),
+                AccessFeature.is_active.is_(True),
             )
         )
     ).all()
@@ -274,8 +285,14 @@ async def update_feature(
 VERIFIER_ROLES = {"city_admin", "platform_admin", "org_admin"}
 
 
-def _can_verify(user: User) -> bool:
-    return user.role in VERIFIER_ROLES
+def _can_verify(user: User, place: Place) -> bool:
+    if user.role in ADMIN_ROLES:
+        return True
+    return (
+        user.role == "org_admin"
+        and place.organization_id is not None
+        and place.organization_id == user.organization_id
+    )
 
 
 async def create_evidence(
@@ -289,6 +306,8 @@ async def create_evidence(
         feature = await get_feature(session, data.feature_id)
         if feature is None or feature.place_id != place.id:
             raise PlaceError("Özellik bu mekâna ait değil.", 400)
+        if data.entrance_id is not None and feature.entrance_id != data.entrance_id:
+            raise PlaceError("Kanıtın girişi, erişim özelliğinin girişiyle eşleşmiyor.", 400)
     observed = data.observed_at if data.observed_at is not None else datetime.now(UTC)
     record = EvidenceRecord(
         place_id=place.id,
@@ -326,8 +345,9 @@ async def get_evidence(session: AsyncSession, evidence_id: uuid.UUID) -> Evidenc
 async def verify_evidence(
     session: AsyncSession, user: User, record: EvidenceRecord, data: VerifyIn
 ) -> EvidenceRecord:
-    if not _can_verify(user):
-        raise PlaceError("Bu işlem için yetki yok.", 403)
+    place = await get_place(session, record.place_id)
+    if place is None or not _can_verify(user, place):
+        raise PlaceError("Bu kanıtı doğrulama yetkiniz yok.", 403)
     if data.verification_status not in ("verified", "rejected", "outdated"):
         raise PlaceError("Geçersiz doğrulama durumu.", 400)
     record.verification_status = data.verification_status
@@ -336,8 +356,8 @@ async def verify_evidence(
     await session.commit()
     await session.refresh(record)
 
-    # Durum geçmişi ve yeniden hesaplama (yalnızca özellik kanıtı için).
-    if record.feature_id is not None and data.verification_status == "verified":
+    # Her doğrulama geçişinde özellik durumu yeniden hesaplanır.
+    if record.feature_id is not None:
         await recompute_feature_status(session, record.feature_id, user.id, record.id)
     return record
 
