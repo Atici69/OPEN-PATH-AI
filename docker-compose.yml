@@ -32,11 +32,11 @@ services:
     build:
       context: ./services/api
     environment:
-      ENVIRONMENT: dev
+      ENVIRONMENT: ${ENVIRONMENT:-dev}
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-openpath}:${POSTGRES_PASSWORD:-openpath}@db:5432/${POSTGRES_DB:-openpath}
       REDIS_URL: redis://redis:6379/0
       SECRET_KEY: ${SECRET_KEY:-dev-only-change-me}
-      CORS_ORIGINS: http://localhost:3000
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
     ports:
       - "8000:8000"
     depends_on:
