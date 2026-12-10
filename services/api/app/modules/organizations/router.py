@@ -113,7 +113,9 @@ async def create_organization(
         await session.commit()
     except IntegrityError as error:
         await session.rollback()
-        raise HTTPException(status_code=409, detail="Bu kurum kısa adı zaten kullanılıyor.") from error
+        raise HTTPException(
+            status_code=409, detail="Bu kurum kısa adı zaten kullanılıyor."
+        ) from error
     await session.refresh(organization)
     return OrganizationOut.model_validate(organization)
 
