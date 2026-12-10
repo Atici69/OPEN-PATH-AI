@@ -12,11 +12,11 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    func,
     Index,
     JSON,
     String,
     Uuid,
-    func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
