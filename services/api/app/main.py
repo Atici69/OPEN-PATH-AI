@@ -11,6 +11,7 @@ from app.core.config import settings
 from app.core.db import engine
 from app.modules.admin.router import router as admin_router
 from app.modules.auth.router import router as auth_router
+from app.modules.barriers.router import router as barriers_router
 from app.modules.me.router import router as me_router
 from app.modules.places.router import router as places_router
 from app.modules.profiles.router import catalog_router
@@ -44,9 +45,10 @@ def create_app() -> FastAPI:
     app.include_router(profiles_router, prefix=settings.api_prefix)
     app.include_router(me_router, prefix=settings.api_prefix)
     app.include_router(places_router, prefix=settings.api_prefix)
+    app.include_router(barriers_router, prefix=settings.api_prefix)
+    app.include_router(routes_router, prefix=settings.api_prefix)
     app.include_router(admin_router, prefix=settings.api_prefix)
     app.include_router(catalog_router, prefix=settings.api_prefix)
-    app.include_router(routes_router, prefix=settings.api_prefix)
     return app
 
 

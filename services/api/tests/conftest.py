@@ -53,6 +53,7 @@ def clean_database() -> Iterator[None]:
         for table in (
             "route_steps",
             "route_requests",
+            "barrier_reports",
             "access_status_history",
             "evidence_records",
             "access_features",

@@ -1,3 +1,8 @@
+"""Temel veri modelleri: kullanıcı, erişilebilirlik profili, tercihler, denetim kaydı.
+
+Konum ve mekân tabloları sonraki migration'da eklenir (PostGIS gerekir).
+"""
+
 from __future__ import annotations
 
 import uuid
@@ -145,3 +150,9 @@ from app.models.routes import (  # noqa: F401, E402, I001
     RouteStep,
 )
 from app.models import routes  # noqa: F401, E402
+
+# Aşama 4 modelleri (engel bildirimleri).
+from app.models.barriers import (  # noqa: F401, E402, I001
+    BarrierReport,
+)
+from app.models import barriers  # noqa: F401, E402

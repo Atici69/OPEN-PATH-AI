@@ -1,12 +1,12 @@
 """Aşama 3: rota istekleri ve adımları."""
 
-from __future__ import annotations  # noqa: I001
+from __future__ import annotations
 
 import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import DateTime, Float, ForeignKey, Integer, JSON, String, Uuid, func
+from sqlalchemy import JSON, DateTime, Float, ForeignKey, Integer, String, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base
@@ -26,6 +26,10 @@ class RouteRequest(TimestampMixin, Base):
     destination_longitude: Mapped[float] = mapped_column(Float, nullable=False)
     profile_snapshot: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     status: Mapped[str] = mapped_column(String(16), default="pending", nullable=False)
+    parent_route_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("route_requests.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    variant: Mapped[str | None] = mapped_column(String(32), nullable=True)
 
     steps: Mapped[list[RouteStep]] = relationship(
         back_populates="route", cascade="all, delete-orphan"
