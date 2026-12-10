@@ -8,10 +8,11 @@ from typing import Annotated
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_session
-from app.models import User
+from app.models import RevokedAccessToken, User
 from app.modules.auth.security import decode_access_token
 
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -35,7 +36,16 @@ async def get_current_user(
         raise UNAUTHORIZED from error
 
     raw_id = payload.get("sub")
-    if not isinstance(raw_id, str):
+    jti = payload.get("jti")
+    if not isinstance(raw_id, str) or not isinstance(jti, str):
+        raise UNAUTHORIZED
+    revoked = await session.scalar(
+        select(RevokedAccessToken).where(
+            RevokedAccessToken.jti == jti,
+            RevokedAccessToken.expires_at > datetime.now(UTC),
+        )
+    )
+    if revoked is not None:
         raise UNAUTHORIZED
     try:
         user_id = uuid.UUID(raw_id)
