@@ -43,6 +43,7 @@ Aşama 1 (hesap, kimlik doğrulama ve erişilebilirlik profili), Aşama 2 (mekâ
 | [Rapor 4 — İlk uygulama planı](docs/rapor-4-ilk-uygulama-plani.md) | Biletler ve sprintler |
 | [Rapor 5 — Risk ve güvenlik](docs/rapor-5-risk-ve-guvenlik.md) | Risk kaydı |
 | [Bütünleşik teknik denetim](docs/denetim-2026-12-10.md) | Bulunan hatalar, düzeltilenler ve açık işler |
+| [Kamu tanıtım ve pilot işbirliği dosyası](docs/kamu/OPEN_PATH_AI_KAMU_TANITIM_VE_PILOT_PROJESI.md) | Kamu kurumlarına sunulacak proje ve pilot önerisi |
 | [Aşama 1 teslim raporu](docs/asama-1-teslim-raporu.md) | Hesap ve profil |
 | [Aşama 2 teslim raporu](docs/asama-2-teslim-raporu.md) | Mekân ve erişilebilirlik verisi |
 | [Aşama 3 planı](docs/asama-3-harita-rota-plani.md) | Harita ve rota kapsamı |
