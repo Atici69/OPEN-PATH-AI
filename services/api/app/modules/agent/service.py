@@ -8,6 +8,8 @@ import uuid
 
 from app.modules.agent.registry import get_tool, list_tools
 from app.modules.agent.schemas import (
+    AgentGoal,
+    AgentToolName,
     AgentPlanActionOut,
     AgentPlanOut,
     AgentPlanRequest,
@@ -42,7 +44,7 @@ def _status(
 
 
 def create_plan(payload: AgentPlanRequest) -> AgentPlanOut:
-    goal_tool = {
+    goal_tool: AgentToolName = {
         "find_places": "places.search",
         "plan_route": "routes.plan",
         "report_barrier": "barriers.report",
