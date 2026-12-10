@@ -66,6 +66,13 @@ def create_app() -> FastAPI:
     ) -> Response:
         response: Response
         policy = RATE_LIMIT_POLICIES.get(f"{request.method} {request.url.path}")
+        if (
+            policy is None
+            and request.method == "POST"
+            and request.url.path.startswith("/v1/agent/runs/")
+            and request.url.path.endswith("/execute")
+        ):
+            policy = ("agent-execute", 10, 60)
         if policy is not None:
             client_host = request.client.host if request.client else "unknown"
             policy_name, limit, window_seconds = policy
