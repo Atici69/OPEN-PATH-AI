@@ -1,9 +1,10 @@
-"""Ajan planlama API şemaları; planlar araç çalıştırmaz."""
+"""Ajan planlama ve araç yürütme API şemaları."""
 
 from __future__ import annotations
 
 import uuid
-from typing import Literal
+from datetime import datetime
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -39,7 +40,10 @@ class AgentPlanRequest(BaseModel):
     query: str | None = Field(default=None, min_length=2, max_length=200)
     origin: Coordinate | None = None
     destination: Coordinate | None = None
+    profile_id: uuid.UUID | None = None
     place_id: uuid.UUID | None = None
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
     barrier_type: Literal[
         "stairs",
         "broken_elevator",
@@ -51,7 +55,6 @@ class AgentPlanRequest(BaseModel):
     ] | None = None
     description: str | None = Field(default=None, max_length=1000)
     provider_reference: str | None = Field(default=None, max_length=200)
-    consent_granted: bool = False
 
     @model_validator(mode="after")
     def validate_goal_inputs(self) -> AgentPlanRequest:
@@ -60,12 +63,22 @@ class AgentPlanRequest(BaseModel):
         if self.goal == "plan_route" and (self.origin is None or self.destination is None):
             raise ValueError("Rota planlamak için başlangıç ve hedef koordinatları gerekli.")
         if self.goal == "report_barrier" and (
-            self.place_id is None or self.barrier_type is None
+            self.barrier_type is None
+            or (
+                self.place_id is None
+                and (self.latitude is None or self.longitude is None)
+            )
         ):
-            raise ValueError("Engel bildirimi için place_id ve barrier_type gerekli.")
+            raise ValueError(
+                "Engel bildirimi için mekân veya koordinat ile barrier_type gerekli."
+            )
         if self.goal == "contact_provider" and not self.provider_reference:
             raise ValueError("Hizmet koordinasyonu için provider_reference gerekli.")
         return self
+
+
+class AgentExecuteRequest(BaseModel):
+    consent_granted: bool = False
 
 
 class AgentToolOut(BaseModel):
@@ -84,7 +97,7 @@ class AgentPlanActionOut(BaseModel):
     status: PlanStatus
     summary: str
     requires_user_consent: bool
-    consent_granted: bool
+    consent_granted: bool = False
     requires_human_approval: bool
     execution_performed: Literal[False] = False
 
@@ -98,3 +111,23 @@ class AgentPlanOut(BaseModel):
     user_message: str
     actions: list[AgentPlanActionOut]
     safety_notice: str
+
+
+class AgentExecutionOut(BaseModel):
+    plan_id: uuid.UUID
+    goal: AgentGoal
+    tool: AgentToolName
+    status: Literal["completed", "failed", "unavailable"]
+    execution_performed: bool
+    consent_recorded: bool
+    result: dict[str, Any]
+    message: str
+
+
+class AgentRunHistoryOut(BaseModel):
+    id: uuid.UUID
+    goal: AgentGoal
+    status: str
+    created_at: datetime
+    executed_at: datetime | None
+    result: dict[str, Any] | None

@@ -177,3 +177,6 @@ from app.models.barriers import (  # noqa: F401, E402, I001
     BarrierReport,
 )
 from app.models import barriers  # noqa: F401, E402
+
+# Aşama 8 modelleri (ajan planı ve yürütme denetim izi).
+from app.models.agent import AgentRun  # noqa: F401, E402, I001
