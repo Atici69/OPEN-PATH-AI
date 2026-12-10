@@ -308,7 +308,11 @@ async def create_evidence(
         feature = await get_feature(session, data.feature_id)
         if feature is None or feature.place_id != place.id:
             raise PlaceError("Özellik bu mekâna ait değil.", 400)
-        if data.entrance_id is not None and feature.entrance_id != data.entrance_id:
+        if (
+            data.entrance_id is not None
+            and feature.entrance_id is not None
+            and feature.entrance_id != data.entrance_id
+        ):
             raise PlaceError("Kanıtın girişi, erişim özelliğinin girişiyle eşleşmiyor.", 400)
     observed = data.observed_at if data.observed_at is not None else datetime.now(UTC)
     record = EvidenceRecord(
@@ -360,7 +364,9 @@ async def verify_evidence(
 
     # Her doğrulama geçişinde özellik durumu yeniden hesaplanır.
     if record.feature_id is not None:
-        await recompute_feature_status(session, record.feature_id, user.id, record.id)
+        await recompute_feature_status(
+            session, record.feature_id, user.id, record.id, data.reason
+        )
     return record
 
 
@@ -378,6 +384,7 @@ async def recompute_feature_status(
     feature_id: uuid.UUID,
     changed_by: uuid.UUID | None,
     evidence_id: uuid.UUID | None,
+    reason: str | None = None,
 ) -> None:
     feature = await get_feature(session, feature_id)
     if feature is None:
@@ -474,7 +481,7 @@ async def recompute_feature_status(
             feature_id=feature.id,
             previous_status=previous,
             new_status=new_status,
-            reason="Kanıt doğrulaması sonrası yeniden hesaplama",
+            reason=reason or "Kanıt doğrulaması sonrası yeniden hesaplama",
             evidence_id=evidence_id,
             changed_by=changed_by,
         )
