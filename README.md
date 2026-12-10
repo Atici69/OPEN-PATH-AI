@@ -16,7 +16,7 @@ Aşama 1 (hesap, kimlik doğrulama ve erişilebilirlik profili), Aşama 2 (mekâ
 | Aşama 4 | Engel bildirimi, engel çözümü, rota seçenekleri ve yeniden planlama | API ve testler mevcut; gerçek yol ağı/gerçek zamanlı bildirim yok, rota DEMO |
 | Aşama 5 | Güvenlik tabanı | Redis tabanlı hız sınırı, refresh-token tekrar kullanım koruması, access-token iptali ve temel üretim kontrolleri main'de; yedekleme ve operasyonel KVKK işleri açık |
 | Aşama 6–7 | Erişilebilir web temeli ve TR/EN/AR | Ana sayfada dil seçimi, RTL ve temel klavye erişimi var; tüm ürün akışları çevrilmiş veya WCAG 2.2 AA onaylı değil |
-| Bütünleşik denetim | Kurum izolasyonu, kanıt gizliliği, rota güvenliği | Ek düzeltmeler PR #9 içinde; CI ve birleştirme bekleniyor |
+| Bütünleşik denetim | Kurum izolasyonu, kanıt gizliliği, rota güvenliği | PR #9 main'de; CI başarılı |
 
 ## Önemli ürün sınırları
 
