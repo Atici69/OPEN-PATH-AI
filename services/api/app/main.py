@@ -1,7 +1,7 @@
 """FastAPI uygulaması."""
 
-from collections.abc import AsyncIterator, Awaitable, Callable
 import time
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
