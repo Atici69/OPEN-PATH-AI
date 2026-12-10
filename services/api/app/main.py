@@ -9,7 +9,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.health import router as health_router
 from app.core.config import settings
 from app.core.db import engine
+from app.modules.admin.router import router as admin_router
 from app.modules.auth.router import router as auth_router
+from app.modules.me.router import router as me_router
+from app.modules.profiles.router import catalog_router
+from app.modules.profiles.router import router as profiles_router
 
 
 @asynccontextmanager
@@ -22,7 +26,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 def create_app() -> FastAPI:
     app = FastAPI(
         title="OPEN PATH AI API",
-        version="0.2.0",
+        version="0.3.0",
         description="Erişilebilir yaşam ve hareketlilik platformu.",
         lifespan=lifespan,
     )
@@ -35,6 +39,10 @@ def create_app() -> FastAPI:
     )
     app.include_router(health_router)
     app.include_router(auth_router, prefix=settings.api_prefix)
+    app.include_router(profiles_router, prefix=settings.api_prefix)
+    app.include_router(me_router, prefix=settings.api_prefix)
+    app.include_router(admin_router, prefix=settings.api_prefix)
+    app.include_router(catalog_router, prefix=settings.api_prefix)
     return app
 
 
