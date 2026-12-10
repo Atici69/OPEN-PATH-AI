@@ -25,6 +25,7 @@ class RouteRequest(TimestampMixin, Base):
     destination_latitude: Mapped[float] = mapped_column(Float, nullable=False)
     destination_longitude: Mapped[float] = mapped_column(Float, nullable=False)
     profile_snapshot: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    geometry: Mapped[list[list[float]] | None] = mapped_column(JSON, nullable=True)
     status: Mapped[str] = mapped_column(String(16), default="pending", nullable=False)
     parent_route_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("route_requests.id", ondelete="SET NULL"), nullable=True, index=True

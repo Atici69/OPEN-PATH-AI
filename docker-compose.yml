@@ -35,6 +35,7 @@ services:
       ENVIRONMENT: ${ENVIRONMENT:-dev}
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-openpath}:${POSTGRES_PASSWORD:-openpath}@db:5432/${POSTGRES_DB:-openpath}
       REDIS_URL: redis://redis:6379/0
+      VALHALLA_BASE_URL: ${VALHALLA_BASE_URL:-}
       SECRET_KEY: ${SECRET_KEY:-dev-only-change-me}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
     ports:

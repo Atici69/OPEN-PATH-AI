@@ -12,9 +12,9 @@ Aşama 1 (hesap, kimlik doğrulama ve erişilebilirlik profili), Aşama 2 (mekâ
 | OP-1–OP-4 | Monorepo, compose, migration, CI ve sır taraması | Kod mevcut; Compose/PostgreSQL canlı ortam doğrulaması ayrıca gerekir |
 | OP-5–OP-8 | Kayıt, oturum, rol, profil, veri dışa aktarma/silme | Kod mevcut; e-posta gönderimi DEMO |
 | Aşama 2 | Mekân, giriş, erişim özellikleri, kanıt ve durum geçmişi | API mevcut; kanıt doğrulaması rol/kurum yetkisiyle sınırlandırılır |
-| Aşama 3 | Harita kutusu, rota kayıtları, geri bildirim | DEMO; gerçek yol ağı, navigasyon, trafik veya toplu taşıma entegrasyonu yok |
+| Aşama 3 | Harita kutusu, rota kayıtları, geri bildirim | Demo motoru main'de; isteğe bağlı Valhalla yaya rota entegrasyonu PR #13 üzerinde test ediliyor. Erişilebilirlik garantisi vermez |
 | Aşama 4 | Engel bildirimi, engel çözümü, rota seçenekleri ve yeniden planlama | API ve testler mevcut; gerçek yol ağı/gerçek zamanlı bildirim yok, rota DEMO |
-| Aşama 5 | Güvenlik tabanı | Redis tabanlı hız sınırı, refresh-token tekrar kullanım koruması ve temel üretim kontrolleri mevcut; access-token iptali PR #12 ile geliştiriliyor; yedekleme ve operasyonel KVKK işleri açık |
+| Aşama 5 | Güvenlik tabanı | Redis tabanlı hız sınırı, refresh-token tekrar kullanım koruması, access-token iptali ve temel üretim kontrolleri main'de; yedekleme ve operasyonel KVKK işleri açık |
 | Aşama 6–7 | Erişilebilir web temeli ve TR/EN/AR | Ana sayfada dil seçimi, RTL ve temel klavye erişimi var; tüm ürün akışları çevrilmiş veya WCAG 2.2 AA onaylı değil |
 | Bütünleşik denetim | Kurum izolasyonu, kanıt gizliliği, rota güvenliği | Ek düzeltmeler PR #9 içinde; CI ve birleştirme bekleniyor |
 
@@ -27,8 +27,8 @@ Aşama 1 (hesap, kimlik doğrulama ve erişilebilirlik profili), Aşama 2 (mekâ
 - Aşama 4'te girişe bağlı engeller ilişkili mekânı alternatif rota adaylarından çıkarır; public engel yanıtları bildiren/çözen kullanıcı kimliklerini içermez.
 - E-posta doğrulama ve parola sıfırlama için gerçek e-posta sağlayıcısı henüz bağlanmadı.
 - Ajan orkestratörü/uzman ajanlar, LLM entegrasyonu, araç izin listesi ve insan onayı henüz uygulanmadı.
-- Gerçek OSM harita arayüzü, Valhalla/yol ağı, trafik ve toplu taşıma entegrasyonu yok; rota DEMO'dur.
-- Seçili hassas uçlarda Redis tabanlı dağıtık IP hız sınırı var; geliştirmede Redis yoksa bellek içi geri dönüş kullanılır, staging/üretimde Redis erişilemezse istek 503 ile durdurulur. Reverse proxy arkasında güvenilir istemci IP yapılandırması dağıtım öncesi yapılmalıdır. Access-token iptali ve oturumla ilişkili JWT iptal kontrolü PR #12 üzerinde; otomatik yedekleme henüz yok; refresh-token atomik rotasyon/yeniden kullanım tespiti main'de.
+- Valhalla yapılandırılırsa gerçek yaya yol ağı güzergâhı alınabilir; boş bırakılırsa demo motoru çalışır. Valhalla yaya rotası basamaksız erişim, kaldırım veya asansör garantisi vermez; bu tür ihtiyaçlar doğrulanmadan rota sunulmaz.
+- Seçili hassas uçlarda Redis tabanlı dağıtık IP hız sınırı var; geliştirmede Redis yoksa bellek içi geri dönüş kullanılır, staging/üretimde Redis erişilemezse istek 503 ile durdurulur. Reverse proxy arkasında güvenilir istemci IP yapılandırması dağıtım öncesi yapılmalıdır. Access-token iptali ve oturumla ilişkili JWT iptal kontrolü main'de; otomatik yedekleme henüz yok; refresh-token atomik rotasyon/yeniden kullanım tespiti main'de.
 - Kurum oluşturma/üyelik yönetimi, dosya yükleme güvenliği ve mobil/çevrimdışı istemci henüz yok.
 - Platform resmî erişilebilirlik sertifikası vermez. Gerçek rota sağlayıcısı ve sahadaki doğrulama olmadan güvenli/erişilebilir güzergâh garantisi verilmez.
 

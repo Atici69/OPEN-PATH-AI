@@ -43,15 +43,18 @@ async def map_places(
 async def create_route(
     payload: RouteCreateIn, user: CurrentUser, session: SessionDep
 ) -> RouteOut:
-    route = await service.create_route(
-        session,
-        user.id,
-        origin_lat=payload.origin_latitude,
-        origin_lon=payload.origin_longitude,
-        dest_lat=payload.destination_latitude,
-        dest_lon=payload.destination_longitude,
-        needs=payload.needs,
-    )
+    try:
+        route = await service.create_route(
+            session,
+            user.id,
+            origin_lat=payload.origin_latitude,
+            origin_lon=payload.origin_longitude,
+            dest_lat=payload.destination_latitude,
+            dest_lon=payload.destination_longitude,
+            needs=payload.needs,
+        )
+    except service.RouteProviderError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.message) from error
     return RouteOut.model_validate(route)
 
 
@@ -115,7 +118,10 @@ async def route_options(route_id: str, user: CurrentUser, session: SessionDep) -
     route = await service.get_route(session, parsed, user.id)
     if route is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Rota bulunamadı.")
-    items = await service.create_route_options(session, route)
+    try:
+        items = await service.create_route_options(session, route)
+    except service.RouteProviderError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.message) from error
     return [RouteOut.model_validate(item) for item in items]
 
 
@@ -134,5 +140,8 @@ async def replan_route(route_id: str, user: CurrentUser, session: SessionDep) ->
     route = await service.get_route(session, parsed, user.id)
     if route is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Rota bulunamadı.")
-    created = await service.replan_route(session, route)
+    try:
+        created = await service.replan_route(session, route)
+    except service.RouteProviderError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.message) from error
     return RouteOut.model_validate(created)

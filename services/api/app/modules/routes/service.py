@@ -1,12 +1,18 @@
 from __future__ import annotations
 
+# ruff: noqa: I001
+
 import math
 import uuid
+from typing import Any
+
+import httpx
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.config import settings
 from app.models.places import Place, PlaceEntrance
 from app.models.routes import RouteRequest, RouteStep
 
@@ -19,6 +25,182 @@ def _haversine(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     dlmb = math.radians(lon2 - lon1)
     a = math.sin(dphi / 2) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(dlmb / 2) ** 2
     return 2 * radius * math.asin(math.sqrt(a))
+
+
+class RouteProviderError(Exception):
+    """A configured routing provider failed or cannot satisfy the requested constraint."""
+
+    def __init__(self, message: str, status_code: int = 503) -> None:
+        super().__init__(message)
+        self.message = message
+        self.status_code = status_code
+
+
+def _decode_polyline6(encoded: str) -> list[list[float]]:
+    """Decode Valhalla's precision-6 encoded polyline into [latitude, longitude] pairs."""
+    coordinates: list[list[float]] = []
+    index = 0
+    latitude = 0
+    longitude = 0
+
+    def read_delta() -> int:
+        nonlocal index
+        result = 0
+        shift = 0
+        while True:
+            if index >= len(encoded):
+                raise ValueError("Valhalla geometry is truncated.")
+            value = ord(encoded[index]) - 63
+            index += 1
+            if value < 0 or value > 63:
+                raise ValueError("Valhalla geometry contains an invalid character.")
+            result |= (value & 0x1F) << shift
+            shift += 5
+            if value < 0x20:
+                break
+            if shift > 60:
+                raise ValueError("Valhalla geometry delta is too large.")
+        return ~(result >> 1) if result & 1 else result >> 1
+
+    while index < len(encoded):
+        latitude += read_delta()
+        longitude += read_delta()
+        coordinates.append([latitude / 1_000_000, longitude / 1_000_000])
+    if len(coordinates) < 2:
+        raise ValueError("Valhalla did not return a usable route geometry.")
+    return coordinates
+
+
+async def _fetch_valhalla_route(
+    origin_lat: float, origin_lon: float, dest_lat: float, dest_lon: float
+) -> dict[str, Any]:
+    if not settings.valhalla_base_url:
+        raise RouteProviderError("Valhalla adresi yapılandırılmamış.")
+    url = f"{settings.valhalla_base_url.rstrip('/')}/route"
+    payload = {
+        "locations": [
+            {"lat": origin_lat, "lon": origin_lon},
+            {"lat": dest_lat, "lon": dest_lon},
+        ],
+        "costing": "pedestrian",
+        "units": "kilometers",
+        "directions_options": {"units": "kilometers"},
+    }
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(12.0, connect=4.0)) as client:
+            response = await client.post(url, json=payload)
+            response.raise_for_status()
+            result = response.json()
+    except (httpx.HTTPError, ValueError) as error:
+        raise RouteProviderError("Gerçek rota sağlayıcısına şu anda ulaşılamıyor.") from error
+    if not isinstance(result, dict) or not isinstance(result.get("trip"), dict):
+        raise RouteProviderError("Rota sağlayıcısı geçerli bir rota döndürmedi.", 502)
+    return result
+
+
+async def _create_valhalla_route(
+    session: AsyncSession,
+    user_id: uuid.UUID | None,
+    *,
+    origin_lat: float,
+    origin_lon: float,
+    dest_lat: float,
+    dest_lon: float,
+    needs: list[str],
+    parent_route_id: uuid.UUID | None,
+    variant: str | None,
+) -> RouteRequest:
+    if "no_stairs" in needs:
+        raise RouteProviderError(
+            "Valhalla yaya rotası basamaksız erişimi doğrulamaz; bu ihtiyaç için rota üretilemez.",
+            422,
+        )
+    result = await _fetch_valhalla_route(origin_lat, origin_lon, dest_lat, dest_lon)
+    trip = result["trip"]
+    legs = trip.get("legs")
+    if not isinstance(legs, list) or not legs:
+        raise RouteProviderError("Rota sağlayıcısı boş güzergâh döndürdü.", 502)
+
+    geometry: list[list[float]] = []
+    parsed_steps: list[tuple[str, float, int]] = []
+    for leg in legs:
+        if not isinstance(leg, dict):
+            raise RouteProviderError("Rota sağlayıcısı geçersiz adım döndürdü.", 502)
+        shape = leg.get("shape")
+        if not isinstance(shape, str):
+            raise RouteProviderError("Rota geometrisi eksik.", 502)
+        try:
+            leg_geometry = _decode_polyline6(shape)
+        except ValueError as error:
+            raise RouteProviderError("Rota geometrisi okunamadı.", 502) from error
+        geometry.extend(leg_geometry if not geometry else leg_geometry[1:])
+
+        maneuvers = leg.get("maneuvers", [])
+        if not isinstance(maneuvers, list):
+            raise RouteProviderError("Rota adımları geçersiz.", 502)
+        for maneuver in maneuvers:
+            if not isinstance(maneuver, dict):
+                continue
+            instruction = maneuver.get("instruction")
+            if not isinstance(instruction, str) or not instruction.strip():
+                continue
+            length_km = maneuver.get("length", 0)
+            duration = maneuver.get("time", 0)
+            try:
+                distance_m = max(0.0, float(length_km) * 1000)
+                duration_s = max(0, int(float(duration)))
+            except (TypeError, ValueError) as error:
+                raise RouteProviderError(
+                    "Rota adımlarındaki mesafe bilgisi geçersiz.", 502
+                ) from error
+            parsed_steps.append((instruction[:500], distance_m, duration_s))
+
+    if len(geometry) < 2:
+        raise RouteProviderError("Rota sağlayıcısı kullanılabilir geometri döndürmedi.", 502)
+    if not parsed_steps:
+        summary = legs[0].get("summary", {})
+        try:
+            distance_m = max(0.0, float(summary.get("length", 0)) * 1000)
+            duration_s = max(0, int(float(summary.get("time", 0))))
+        except (AttributeError, TypeError, ValueError) as error:
+            raise RouteProviderError("Rota özeti geçersiz.", 502) from error
+        parsed_steps.append(("Yaya güzergâhını takip edin.", distance_m, duration_s))
+
+    route = RouteRequest(
+        user_id=user_id,
+        origin_latitude=origin_lat,
+        origin_longitude=origin_lon,
+        destination_latitude=dest_lat,
+        destination_longitude=dest_lon,
+        profile_snapshot={
+            "needs": needs,
+            "provider": "valhalla",
+            "accessibility_status": "not_verified",
+            "notice": "Yaya yol ağı rotasıdır; erişilebilirlik saha verisiyle doğrulanmamıştır.",
+        },
+        geometry=geometry,
+        status="pending",
+        parent_route_id=parent_route_id,
+        variant=variant,
+    )
+    session.add(route)
+    await session.flush()
+    for order, (instruction, distance_m, duration_s) in enumerate(parsed_steps, start=1):
+        session.add(
+            RouteStep(
+                route_id=route.id,
+                step_order=order,
+                instruction=instruction,
+                distance_m=round(distance_m, 1),
+                duration_s=duration_s,
+                accessibility_note="Yaya rotası; kaldırım, rampa ve basamak durumu doğrulanmadı.",
+            )
+        )
+    route.status = "ready"
+    await session.commit()
+    await session.refresh(route)
+    await session.refresh(route, attribute_names=["steps"])
+    return route
 
 
 async def list_places_in_bbox(
@@ -101,6 +283,18 @@ async def create_route(
     excluded_place_ids: set[uuid.UUID] | None = None,
 ) -> RouteRequest:
     excluded = excluded_place_ids or set()
+    if settings.valhalla_base_url:
+        return await _create_valhalla_route(
+            session,
+            user_id,
+            origin_lat=origin_lat,
+            origin_lon=origin_lon,
+            dest_lat=dest_lat,
+            dest_lon=dest_lon,
+            needs=needs,
+            parent_route_id=parent_route_id,
+            variant=variant,
+        )
     route = RouteRequest(
         user_id=user_id,
         origin_latitude=origin_lat,
@@ -222,7 +416,10 @@ async def create_route_options(
     session: AsyncSession, route: RouteRequest
 ) -> list[RouteRequest]:
     needs = list((route.profile_snapshot or {}).get("needs") or [])
-    variants: list[tuple[str, list[str]]] = [("default", needs)]
+    if (route.profile_snapshot or {}).get("provider") == "valhalla":
+        variants: list[tuple[str, list[str]]] = [("default", needs)]
+    else:
+        variants = [("default", needs)]
     step_free_needs = list(dict.fromkeys([*needs, "no_stairs"]))
     if step_free_needs != needs:
         variants.append(("step_free", step_free_needs))
@@ -245,6 +442,11 @@ async def create_route_options(
 
 
 async def replan_route(session: AsyncSession, route: RouteRequest) -> RouteRequest:
+    if (route.profile_snapshot or {}).get("provider") == "valhalla":
+        raise RouteProviderError(
+            "Engel verisini gerçek yol ağına uygulayan yeniden planlama henüz yapılandırılmadı.",
+            422,
+        )
     needs = list((route.profile_snapshot or {}).get("needs") or [])
     excluded: set[uuid.UUID] = set()
     from app.modules.barriers import service as barrier_service
