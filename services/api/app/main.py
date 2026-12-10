@@ -15,6 +15,7 @@ from app.modules.me.router import router as me_router
 from app.modules.places.router import router as places_router
 from app.modules.profiles.router import catalog_router
 from app.modules.profiles.router import router as profiles_router
+from app.modules.routes.router import router as routes_router
 
 
 @asynccontextmanager
@@ -45,6 +46,7 @@ def create_app() -> FastAPI:
     app.include_router(places_router, prefix=settings.api_prefix)
     app.include_router(admin_router, prefix=settings.api_prefix)
     app.include_router(catalog_router, prefix=settings.api_prefix)
+    app.include_router(routes_router, prefix=settings.api_prefix)
     return app
 
 
