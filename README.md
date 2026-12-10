@@ -3,35 +3,40 @@
 Erişilebilir yaşam ve hareketlilik platformu.
 Access Without Barriers.
 
-## Durum
+## Güncel durum
 
-Aşama 1 tamamlandı: hesap, kimlik doğrulama ve erişilebilirlik profili.
+Aşama 1 (hesap, kimlik doğrulama ve erişilebilirlik profili), Aşama 2 (mekân ve erişilebilirlik kayıtları) ve Aşama 3 (harita alanı ve demo rota üretimi) kodları `main` dalındadır.
 
-| Bilet | İş | Durum |
-|-------|----|-------|
-| OP-1 | Monorepo iskeleti, compose, `/health` | Hazır (compose denenmedi) |
-| OP-2 | Migration altyapısı | Hazır (SQLite üzerinde) |
-| OP-3 | CI: lint, tip kontrolü, test | Hazır |
-| OP-4 | Sır yönetimi ve taraması | Hazır |
-| OP-5 | Kayıt, giriş, yenileme, kilit | Hazır |
-| OP-6 | Roller ve yönetici yetkisi | Hazır |
-| OP-7 | Erişilebilirlik profili ve tercihler | Hazır |
-| OP-8 | E-posta doğrulama, parola sıfırlama, oturumlar, veri silme ve dışa aktarma | Hazır (e-posta DEMO) |
-| OP-9+ | Mekân veritabanı, kanıt, rota | Başlamadı |
+| Bilet / Aşama | Kapsam | Durum ve sınır |
+|---|---|---|
+| OP-1–OP-4 | Monorepo, compose, migration, CI ve sır taraması | Kod mevcut; Compose/PostgreSQL canlı ortam doğrulaması ayrıca gerekir |
+| OP-5–OP-8 | Kayıt, oturum, rol, profil, veri dışa aktarma/silme | Kod mevcut; e-posta gönderimi DEMO |
+| Aşama 2 | Mekân, giriş, erişim özellikleri, kanıt ve durum geçmişi | API mevcut; kanıt doğrulaması rol/kurum yetkisiyle sınırlandırılır |
+| Aşama 3 | Harita kutusu, rota kayıtları, geri bildirim | DEMO; gerçek yol ağı, navigasyon, trafik veya toplu taşıma entegrasyonu yok |
 
-40 test geçiyor. Hepsi SQLite üzerinde koşuyor.
+## Önemli ürün sınırları
+
+- Rota motoru şu anda gerçek yol ağı üzerinde güzergâh hesaplamaz. Haversine mesafesi ve kayıtlı mekânlar üzerinden demo adımları üretir.
+- `no_stairs`, `ramp`, `elevator`, `accessible_toilet` ve `hearing_support` ihtiyaçları yalnızca herkese açık bir girişte ilgili özellik `accessible` olarak kayıtlıysa uygulanır.
+- Henüz rota motorunda uygulanmayan ihtiyaç kodları sessizce yok sayılmaz; API bunları `422` ile reddeder.
+- Erişilebilirlik verisi bilinmiyorsa sistem bunu doğrulanmış erişilebilirlik gibi sunmamalıdır.
+- E-posta doğrulama ve parola sıfırlama için gerçek e-posta sağlayıcısı henüz bağlanmadı.
+- Platform resmî erişilebilirlik sertifikası vermez. Gerçek rota sağlayıcısı ve sahadaki doğrulama olmadan güvenli/erişilebilir güzergâh garantisi verilmez.
 
 ## Belgeler
 
 | Belge | İçerik |
-|-------|--------|
+|---|---|
 | [Özet ve kararlar](docs/00-ozet-ve-kararlar.md) | Kısa özet, açık kararlar |
 | [Rapor 1 — Mevcut durum](docs/rapor-1-mevcut-durum.md) | Depo denetimi |
 | [Rapor 2 — Hedef mimari](docs/rapor-2-hedef-mimari.md) | Mimari ve veritabanı |
 | [Rapor 3 — GAP analizi](docs/rapor-3-gap-analizi.md) | Özellik listesi ve büyüklük |
 | [Rapor 4 — İlk uygulama planı](docs/rapor-4-ilk-uygulama-plani.md) | Biletler ve sprintler |
 | [Rapor 5 — Risk ve güvenlik](docs/rapor-5-risk-ve-guvenlik.md) | Risk kaydı |
-| [Aşama 1 teslim raporu](docs/asama-1-teslim-raporu.md) | Yapılan iş, testler, eksikler |
+| [Aşama 1 teslim raporu](docs/asama-1-teslim-raporu.md) | Hesap ve profil |
+| [Aşama 2 teslim raporu](docs/asama-2-teslim-raporu.md) | Mekân ve erişilebilirlik verisi |
+| [Aşama 3 planı](docs/asama-3-harita-rota-plani.md) | Harita ve rota kapsamı |
+| [Aşama 3 teslim raporu](docs/asama-3-teslim-raporu.md) | Demo rota altyapısı ve sınırlar |
 
 ## Yapı
 
@@ -43,7 +48,8 @@ services/api             FastAPI backend
   app/modules/profiles    erişilebilirlik profili
   app/modules/me          hesap, oturumlar, dışa aktarma
   app/modules/admin       yönetici uçları
-  app/cli.py              yönetici atama
+  app/modules/places      mekân, giriş, kanıt ve erişim özellikleri
+  app/modules/routes      harita kutusu ve demo rota
   alembic                 migration
 docs                     raporlar
 ```
@@ -74,7 +80,7 @@ python -m app.cli promote-admin kisi@example.com
 ## API
 
 | Uç | Amaç | Giriş |
-|----|------|-------|
+|---|---|---|
 | `POST /v1/auth/register` | Kayıt | Yok |
 | `POST /v1/auth/login` | Giriş | Yok |
 | `POST /v1/auth/refresh` | Belirteç yenileme | Yok |
@@ -93,8 +99,13 @@ python -m app.cli promote-admin kisi@example.com
 | `GET /v1/me/export` | Verileri indir | Gerekli |
 | `GET /v1/admin/users` | Kullanıcı listesi | platform_admin |
 | `PATCH /v1/admin/users/{id}/role` | Rol değiştir | platform_admin |
+| `GET /v1/places` ve `GET /v1/places/{id}` | Mekânları listele / görüntüle | Yok |
+| `GET /v1/map/places` | Koordinat kutusunda mekânlar | Yok |
+| `POST /v1/routes` | Demo rota üret | Gerekli |
+| `GET /v1/routes` ve `GET /v1/routes/{id}` | Kişisel rota geçmişi | Gerekli |
+| `POST /v1/routes/{id}/feedback` | Rota geri bildirimi | Gerekli |
 
-Parola Argon2id ile saklanır. Erişim belirteci 15 dakika, yenileme 30 gün.
+Parolalar Argon2id ile saklanır. Erişim belirteci 15 dakika, yenileme 30 gün.
 5 hatalı girişte hesap 15 dakika kilitlenir. Parola sıfırlama tüm oturumları kapatır.
 
 ### DEMO: e-posta gönderimi
@@ -103,7 +114,10 @@ Gerçek e-posta gönderimi yok. Doğrulama ve sıfırlama belirteci geliştirme 
 `debug_token` alanında döner. Üretimde bu alan boş gelir ve `delivery` değeri
 `not_configured` olur.
 
-## Test
+## Test ve kalite
+
+API testleri SQLite üzerinde çalışır. PostgreSQL/PostGIS ile migration, veri tipi,
+foreign-key ve gerçek ortam entegrasyon testleri ayrıca yapılmalıdır.
 
 ```bash
 cd services/api
@@ -111,6 +125,10 @@ pytest -q
 ruff check .
 mypy app
 ```
+
+GitHub Actions CI; API lint, tip kontrolü, testler, web tip kontrolü/derlemesi ve sır
+tarama adımlarını çalıştırır. Başarılı CI, tek başına üretim dağıtımı veya canlı servis
+doğrulaması anlamına gelmez.
 
 ## İlkeler
 
