@@ -19,8 +19,6 @@ jobs:
           cache: pip
       - name: Bağımlılıkları kur
         run: pip install -e ".[dev]"
-      - name: Lint düzeltme önizlemesi
-        run: ruff check app/models/places.py --fix --diff || true
       - name: Lint
         run: ruff check .
       - name: Tip kontrolü
