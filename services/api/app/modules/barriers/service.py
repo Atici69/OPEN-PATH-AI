@@ -12,6 +12,7 @@ from app.models.places import Place, PlaceEntrance
 from app.modules.barriers.schemas import BARRIER_TYPES, BarrierCreateIn, BarrierResolveIn
 
 ORG_ROLES = {"org_staff", "org_admin", "city_admin", "platform_admin"}
+GLOBAL_ADMIN_ROLES = {"city_admin", "platform_admin"}
 
 
 class BarrierError(Exception):
@@ -23,6 +24,14 @@ class BarrierError(Exception):
 
 def _can_manage(user: User) -> bool:
     return user.role in ORG_ROLES
+
+
+def _owns_place(user: User, place: Place) -> bool:
+    if user.role in GLOBAL_ADMIN_ROLES:
+        return True
+    if place.organization_id is None:
+        return user.role in ORG_ROLES
+    return place.organization_id == user.organization_id
 
 
 def _is_expired(barrier: BarrierReport, now: datetime) -> bool:
@@ -39,22 +48,29 @@ async def create_barrier(
 ) -> BarrierReport:
     if data.barrier_type not in BARRIER_TYPES:
         raise BarrierError("Geçersiz engel türü.", 400)
-    if data.place_id is not None:
-        place = await session.get(Place, data.place_id)
+
+    place_id = data.place_id
+    if place_id is not None:
+        place = await session.get(Place, place_id)
         if place is None or place.deleted_at is not None:
             raise BarrierError("Mekân bulunamadı.", 404)
+
     if data.entrance_id is not None:
         entrance = await session.get(PlaceEntrance, data.entrance_id)
         if entrance is None or entrance.deleted_at is not None:
             raise BarrierError("Giriş bulunamadı.", 404)
-        if data.place_id is not None and entrance.place_id != data.place_id:
+        if place_id is not None and entrance.place_id != place_id:
             raise BarrierError("Giriş bu mekâna ait değil.", 400)
-    if data.latitude is None and data.place_id is None:
+        # Girişe bağlı engel, mekân ilişkisini de taşımalı; böylece kurum yetkisi
+        # ve alternatif rota elemesi giriş seviyesindeki bildirimlerde de çalışır.
+        place_id = entrance.place_id
+
+    if data.latitude is None and place_id is None:
         raise BarrierError("Konum veya mekân gerekli.", 400)
 
     barrier = BarrierReport(
         reporter_id=user.id if user is not None else None,
-        place_id=data.place_id,
+        place_id=place_id,
         entrance_id=data.entrance_id,
         latitude=data.latitude,
         longitude=data.longitude,
@@ -120,6 +136,17 @@ async def resolve_barrier(
 ) -> BarrierReport:
     if not _can_manage(user):
         raise BarrierError("Bu işlem için yetki yok.", 403)
+
+    if barrier.place_id is None:
+        # Kuruma bağlanmamış koordinat bildirimlerinde kurum yöneticisi kapsamı
+        # belirleyemez; yalnızca şehir/platform yöneticileri çözümleyebilir.
+        if user.role not in GLOBAL_ADMIN_ROLES:
+            raise BarrierError("Bu konumdaki engeli çözme yetkiniz yok.", 403)
+    else:
+        place = await session.get(Place, barrier.place_id)
+        if place is None or place.deleted_at is not None or not _owns_place(user, place):
+            raise BarrierError("Bu mekândaki engeli çözme yetkiniz yok.", 403)
+
     barrier.status = data.status
     barrier.resolved_at = datetime.now(UTC)
     barrier.resolved_by = user.id

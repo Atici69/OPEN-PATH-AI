@@ -5,7 +5,7 @@ Access Without Barriers.
 
 ## Güncel durum
 
-Aşama 1 (hesap, kimlik doğrulama ve erişilebilirlik profili), Aşama 2 (mekân ve erişilebilirlik kayıtları) ve Aşama 3 (harita alanı ve demo rota üretimi) kodları `main` dalındadır.
+Aşama 1 (hesap, kimlik doğrulama ve erişilebilirlik profili), Aşama 2 (mekân ve erişilebilirlik kayıtları), Aşama 3 (harita alanı ve demo rota üretimi) ve Aşama 4 (engel bildirimi ve alternatif rota) kodları `main` dalındadır.
 
 | Bilet / Aşama | Kapsam | Durum ve sınır |
 |---|---|---|
@@ -13,6 +13,7 @@ Aşama 1 (hesap, kimlik doğrulama ve erişilebilirlik profili), Aşama 2 (mekâ
 | OP-5–OP-8 | Kayıt, oturum, rol, profil, veri dışa aktarma/silme | Kod mevcut; e-posta gönderimi DEMO |
 | Aşama 2 | Mekân, giriş, erişim özellikleri, kanıt ve durum geçmişi | API mevcut; kanıt doğrulaması rol/kurum yetkisiyle sınırlandırılır |
 | Aşama 3 | Harita kutusu, rota kayıtları, geri bildirim | DEMO; gerçek yol ağı, navigasyon, trafik veya toplu taşıma entegrasyonu yok |
+| Aşama 4 | Engel bildirimi, engel çözümü, rota seçenekleri ve yeniden planlama | API ve testler mevcut; gerçek yol ağı/gerçek zamanlı bildirim yok, rota DEMO |
 
 ## Önemli ürün sınırları
 
@@ -20,6 +21,7 @@ Aşama 1 (hesap, kimlik doğrulama ve erişilebilirlik profili), Aşama 2 (mekâ
 - `no_stairs`, `ramp`, `elevator`, `accessible_toilet` ve `hearing_support` ihtiyaçları yalnızca herkese açık bir girişte ilgili özellik `accessible` olarak kayıtlıysa uygulanır.
 - Henüz rota motorunda uygulanmayan ihtiyaç kodları sessizce yok sayılmaz; API bunları `422` ile reddeder.
 - Erişilebilirlik verisi bilinmiyorsa sistem bunu doğrulanmış erişilebilirlik gibi sunmamalıdır.
+- Aşama 4'te girişe bağlı engeller ilişkili mekânı alternatif rota adaylarından çıkarır; public engel yanıtları bildiren/çözen kullanıcı kimliklerini içermez.
 - E-posta doğrulama ve parola sıfırlama için gerçek e-posta sağlayıcısı henüz bağlanmadı.
 - Platform resmî erişilebilirlik sertifikası vermez. Gerçek rota sağlayıcısı ve sahadaki doğrulama olmadan güvenli/erişilebilir güzergâh garantisi verilmez.
 
@@ -37,6 +39,7 @@ Aşama 1 (hesap, kimlik doğrulama ve erişilebilirlik profili), Aşama 2 (mekâ
 | [Aşama 2 teslim raporu](docs/asama-2-teslim-raporu.md) | Mekân ve erişilebilirlik verisi |
 | [Aşama 3 planı](docs/asama-3-harita-rota-plani.md) | Harita ve rota kapsamı |
 | [Aşama 3 teslim raporu](docs/asama-3-teslim-raporu.md) | Demo rota altyapısı ve sınırlar |
+| [Aşama 4 teslim raporu](docs/asama-4-teslim-raporu.md) | Engel bildirimi ve alternatif rota |
 
 ## Yapı
 
@@ -50,6 +53,7 @@ services/api             FastAPI backend
   app/modules/admin       yönetici uçları
   app/modules/places      mekân, giriş, kanıt ve erişim özellikleri
   app/modules/routes      harita kutusu ve demo rota
+  app/modules/barriers    engel bildirimleri ve çözümü
   alembic                 migration
 docs                     raporlar
 ```
@@ -104,6 +108,11 @@ python -m app.cli promote-admin kisi@example.com
 | `POST /v1/routes` | Demo rota üret | Gerekli |
 | `GET /v1/routes` ve `GET /v1/routes/{id}` | Kişisel rota geçmişi | Gerekli |
 | `POST /v1/routes/{id}/feedback` | Rota geri bildirimi | Gerekli |
+| `POST/GET /v1/barriers` | Engel bildir / listele | Oluşturma için gerekli |
+| `GET /v1/barriers/{id}` | Engel ayrıntısı | Yok |
+| `PATCH /v1/barriers/{id}/resolve` | Engeli çöz / reddet | Kurum kapsamı veya şehir/platform yöneticisi |
+| `POST /v1/routes/{id}/options` | Rota seçenekleri | Gerekli |
+| `POST /v1/routes/{id}/replan` | Engel sonrası demo yeniden planlama | Gerekli |
 
 Parolalar Argon2id ile saklanır. Erişim belirteci 15 dakika, yenileme 30 gün.
 5 hatalı girişte hesap 15 dakika kilitlenir. Parola sıfırlama tüm oturumları kapatır.
