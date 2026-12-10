@@ -4,8 +4,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Awaitable
 from hashlib import sha256
 from time import monotonic, time
+from typing import Any, cast
 
 from redis.asyncio import Redis
 
@@ -40,7 +42,11 @@ class RateLimiter:
         try:
             if self.redis is None:
                 raise ConnectionError("Redis client is not configured.")
-            count = int(await self.redis.eval(_INCREMENT_SCRIPT, 1, key, window_seconds))
+            count = int(
+                await cast(
+                    Awaitable[Any], self.redis.eval(_INCREMENT_SCRIPT, 1, key, str(window_seconds))
+                )
+            )
         except Exception as error:
             if self.environment != "dev":
                 raise RateLimitBackendUnavailable from error
