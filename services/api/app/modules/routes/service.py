@@ -54,6 +54,9 @@ async def _place_accessible(
 ) -> bool:
     if place.is_active is False:
         return False
+    if "no_stairs" not in needs:
+        return True
+
     from app.models.places import AccessFeature
 
     features = (
@@ -62,14 +65,26 @@ async def _place_accessible(
                 AccessFeature.place_id == place.id,
                 AccessFeature.deleted_at.is_(None),
                 AccessFeature.is_active.is_(True),
+                AccessFeature.feature_type.in_({"ramp", "elevator"}),
+                AccessFeature.status == "accessible",
             )
         )
     ).all()
-    feature_types = {f.feature_type for f in features}
-    if "no_stairs" in needs and "stairs" in feature_types:
-        if not (feature_types & {"ramp", "elevator"}):
-            return False
-    return True
+    # Unknown, pending, partially accessible, or inaccessible records are
+    # never treated as proof of step-free access. Entrance-level evidence must
+    # belong to an active public entrance.
+    for feature in features:
+        if feature.entrance_id is None:
+            return True
+        entrance = await session.get(PlaceEntrance, feature.entrance_id)
+        if (
+            entrance is not None
+            and entrance.deleted_at is None
+            and entrance.is_active
+            and entrance.is_public
+        ):
+            return True
+    return False
 
 
 async def create_route(
@@ -145,7 +160,11 @@ async def create_route(
             duration_s=duration,
             place_id=place.id,
             entrance_id=entrance.id if entrance else None,
-            accessibility_note="Erişilebilir giriş tercih edildi",
+            accessibility_note=(
+                "Kayıtlı basamaksız erişim özelliği var; saha doğrulaması gerekir"
+                if "no_stairs" in needs
+                else "Erişilebilirlik doğrulanmadı; demo rota navigasyon değildir"
+            ),
         )
         steps.append(step)
         session.add(step)
