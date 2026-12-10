@@ -149,7 +149,9 @@ async def _create_valhalla_route(
                 distance_m = max(0.0, float(length_km) * 1000)
                 duration_s = max(0, int(float(duration)))
             except (TypeError, ValueError) as error:
-                raise RouteProviderError("Rota adımlarındaki mesafe bilgisi geçersiz.", 502) from error
+                raise RouteProviderError(
+                    "Rota adımlarındaki mesafe bilgisi geçersiz.", 502
+                ) from error
             parsed_steps.append((instruction[:500], distance_m, duration_s))
 
     if len(geometry) < 2:
