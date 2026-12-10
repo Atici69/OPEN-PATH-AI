@@ -99,7 +99,7 @@ const copy = {
     routeHint: "Başlangıç ve hedef koordinatlarını haritada doğrulayarak girin. Rota önerisi erişilebilirlik garantisi değildir.",
     barrierHint: "Mekân ID'si veya enlem-boylam girin. Bildirim doğrulama gerektirir.",
     noExecution: "Plan oluşturmak tek başına işlem yapmaz.",
-    error: "İşlem tamamlanamadı.",
+    error: "İşlem tamamlanamadı.", signedIn: "Oturum açık", clarification: "Netleştirme gerekli", interpreted: "Yorumlanan talep", draftNote: "Bu yorum yalnızca taslaktır. Aşağıdaki görev alanlarını kontrol edip düzeltin.",
   },
   en: {
     title: "Journey assistant",
@@ -146,7 +146,7 @@ const copy = {
     routeHint: "Enter origin and destination coordinates verified on the map. A route suggestion is not an accessibility guarantee.",
     barrierHint: "Enter a place ID or latitude/longitude. Reports require verification.",
     noExecution: "Creating a plan does not execute an action.",
-    error: "The operation could not be completed.",
+    error: "The operation could not be completed.", signedIn: "Signed in", clarification: "Clarification needed", interpreted: "Interpreted request", draftNote: "This is a draft only. Review and correct the task fields below.",
   },
   ar: {
     title: "مساعد الرحلة",
@@ -193,7 +193,7 @@ const copy = {
     routeHint: "أدخل إحداثيات البداية والوجهة بعد التحقق منها على الخريطة. اقتراح المسار ليس ضماناً لإمكانية الوصول.",
     barrierHint: "أدخل معرّف المكان أو خط العرض والطول. تتطلب البلاغات التحقق.",
     noExecution: "إنشاء الخطة لا ينفذ أي إجراء.",
-    error: "تعذر إكمال العملية.",
+    error: "تعذر إكمال العملية.", signedIn: "تم تسجيل الدخول", clarification: "يلزم التوضيح", interpreted: "الطلب الذي تم تفسيره", draftNote: "هذه مسودة فقط. راجع حقول المهمة أدناه وصححها.",
   },
 } satisfies Record<Locale, Record<string, string>>;
 
@@ -474,7 +474,7 @@ export default function AgentConsole({ initialLocale }: { initialLocale: Locale 
         ) : (
           <>
             <div className="agent-toolbar">
-              <span role="status">Oturum açık</span>
+              <span role="status">{t.signedIn}</span>
               <button type="button" className="button-secondary" onClick={signOut} disabled={busy}>
                 {t.signOut}
               </button>
@@ -509,10 +509,10 @@ export default function AgentConsole({ initialLocale }: { initialLocale: Locale 
               </button>
               {interpretation && (
                 <div className="agent-result" aria-live="polite">
-                  <strong>{interpretation.needs_clarification ? "Netleştirme gerekli" : "Yorumlanan talep"}</strong>
+                  <strong>{interpretation.needs_clarification ? t.clarification : t.interpreted}</strong>
                   <pre>{JSON.stringify(interpretation.intent, null, 2)}</pre>
                   {interpretation.clarification_question && <p>{interpretation.clarification_question}</p>}
-                  <p className="agent-hint">Bu yorum yalnızca taslaktır. Aşağıdaki görev alanlarını kontrol edip düzeltin.</p>
+                  <p className="agent-hint">{t.draftNote}</p>
                 </div>
               )}
             </section>
