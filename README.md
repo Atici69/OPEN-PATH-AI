@@ -26,7 +26,7 @@ Aşama 1 (hesap, kimlik doğrulama ve erişilebilirlik profili), Aşama 2 (mekâ
 - Erişilebilirlik verisi bilinmiyorsa sistem bunu doğrulanmış erişilebilirlik gibi sunmamalıdır.
 - Aşama 4'te girişe bağlı engeller ilişkili mekânı alternatif rota adaylarından çıkarır; public engel yanıtları bildiren/çözen kullanıcı kimliklerini içermez.
 - E-posta doğrulama ve parola sıfırlama için gerçek e-posta sağlayıcısı henüz bağlanmadı.
-- Ajan planlama çekirdeği PR #16 üzerinde: deterministik görev planı, uzman alanı eşlemesi, araç izin listesi ve rıza/insan onayı kapıları. Henüz LLM kullanmaz ve hiçbir aracı çalıştırmaz.
+- Ajan planlama çekirdeği PR #16 ile main'de. PR #17 üzerinde planların kalıcı kaydı, kullanıcıya özel yürütme, gerçek mekân araması, onaylı rota oluşturma ve engel bildirimi geliştiriliyor. LLM ve hizmet sağlayıcı iletişimi henüz yok.
 - Valhalla yapılandırılırsa gerçek yaya yol ağı güzergâhı alınabilir; boş bırakılırsa demo motoru çalışır. Valhalla yaya rotası basamaksız erişim, kaldırım veya asansör garantisi vermez; bu tür ihtiyaçlar doğrulanmadan rota sunulmaz.
 - Seçili hassas uçlarda Redis tabanlı dağıtık IP hız sınırı var; geliştirmede Redis yoksa bellek içi geri dönüş kullanılır, staging/üretimde Redis erişilemezse istek 503 ile durdurulur. Reverse proxy arkasında güvenilir istemci IP yapılandırması dağıtım öncesi yapılmalıdır. Access-token iptali ve oturumla ilişkili JWT iptal kontrolü main'de; otomatik yedekleme henüz yok; refresh-token atomik rotasyon/yeniden kullanım tespiti main'de.
 - Kurum oluşturma ve mevcut kullanıcılarla personel üyeliği yönetimi main'de. E-posta daveti/kurum davet akışı, dosya yükleme güvenliği ve mobil/çevrimdışı istemci henüz yok.
@@ -61,7 +61,7 @@ services/api             FastAPI backend
   app/modules/me          hesap, oturumlar, dışa aktarma
   app/modules/admin       yönetici uçları
   app/modules/organizations kurum ve personel üyelik yönetimi
-  app/modules/agent       izin listeli ajan planlama çekirdeği
+  app/modules/agent       izin listeli ajan planlama ve araç yürütme çekirdeği
   app/modules/places      mekân, giriş, kanıt ve erişim özellikleri
   app/modules/routes      harita kutusu ve demo rota
   app/modules/barriers    engel bildirimleri ve çözümü
@@ -119,7 +119,9 @@ python -m app.cli promote-admin kisi@example.com
 | `GET /v1/organizations/me/members` | Kurum üyelerini listele | Kurum üyesi |
 | `POST/DELETE /v1/organizations/me/members` | Personel ekle / çıkar | org_admin |
 | `GET /v1/agent/tools` | Ajan araç izin listesini görüntüle | Gerekli |
-| `POST /v1/agent/plan` | Yapılandırılmış görev için güvenlik kontrollü plan üret | Gerekli |
+| `POST /v1/agent/plan` | Kalıcı ajan planı oluştur | Gerekli |
+| `GET /v1/agent/runs` | Kendi ajan planı/yürütme geçmişini listele | Gerekli |
+| `POST /v1/agent/runs/{id}/execute` | Açık rıza ile izinli aracı yürüt | Gerekli |
 | `GET /v1/places` ve `GET /v1/places/{id}` | Mekânları listele / görüntüle | Yok |
 | `GET /v1/map/places` | Koordinat kutusunda mekânlar | Yok |
 | `POST /v1/routes` | Demo rota üret | Gerekli |
