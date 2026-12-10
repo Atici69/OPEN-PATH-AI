@@ -10,5 +10,5 @@
 8. **DEMO işaretleri**: Gerçek PostGIS, harita, navigasyon, belediye API'si, işletme doğrulama entegrasyonu, fotoğraf analizi ve otomatik güven puanı bu aşamada yok; SQLite başlangıç/test ortamı.
 9. **Bilinen riskler**: SQLite/PostgreSQL davranış farkları; eşzamanlı güncellemelerde tutarlılık; büyük tablolarda sorgu performansı; coğrafi yakınlık basit filtre ile.
 10. **Açık konular**: Org oluşturma/üyelik atama mekanizması; fotoğraf güvenliği; PostGIS ve gerçek harita sonraki aşama.
-11. **Dal**: `stage2-places`; ana dala (`main`) birleştirme kullanıcı onayı bekliyor.
-12. **Sonraki adım**: PR incelemesi ve onay sonrası birleştirme; ardından Aşama 3 (harita/rota) planlaması.
+11. **Birleştirme**: Aşama 2 kodu PR #3 üzerinden `main` dalına birleştirildi. 10 Aralık bütünleşik denetiminde kurumlar arası mekân atama ve kanıt doğrulama yetkileri yeniden test edildi; ek düzeltmeler PR #9 içindedir.
+12. **Açık işler**: Kurum oluşturma/üyelik yönetimi, dosya yükleme/EXIF temizliği, gerçek PostgreSQL/PostGIS doğrulaması ve yapılandırılmış kanıt durum alanı henüz tamamlanmadı.
