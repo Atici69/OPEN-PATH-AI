@@ -58,6 +58,7 @@ class RouteOut(BaseModel):
     destination_latitude: float
     destination_longitude: float
     profile_snapshot: dict[str, Any] | None = None
+    geometry: list[list[float]] | None = None
     status: str
     created_at: datetime
     updated_at: datetime
