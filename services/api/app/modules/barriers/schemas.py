@@ -34,7 +34,6 @@ class BarrierResolveIn(BaseModel):
 
 class BarrierOut(BaseModel):
     id: uuid.UUID
-    reporter_id: uuid.UUID | None = None
     place_id: uuid.UUID | None = None
     entrance_id: uuid.UUID | None = None
     latitude: float | None = None
@@ -45,7 +44,6 @@ class BarrierOut(BaseModel):
     status: str
     expected_resolution_at: datetime | None = None
     resolved_at: datetime | None = None
-    resolved_by: uuid.UUID | None = None
     created_at: datetime
     updated_at: datetime
 
