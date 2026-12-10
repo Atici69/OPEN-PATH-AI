@@ -3,26 +3,19 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app.modules.agent.registry import get_tool
+from app.modules.agent.registry import list_tools
 from app.modules.agent.schemas import AgentPlanRequest
 from app.modules.agent.service import create_plan
 from tests.helpers import auth_header, new_user
 
 
 def test_tool_registry_contains_only_declared_tools() -> None:
-    assert set(
-        [
-            "places.search",
-            "routes.plan",
-            "barriers.report",
-            "providers.contact",
-        ]
-    ) == set(get_tool(name).name for name in [
+    assert {tool.name for tool in list_tools()} == {
         "places.search",
         "routes.plan",
         "barriers.report",
         "providers.contact",
-    ])
+    }
 
 
 def test_route_plan_waits_for_user_consent_and_does_not_execute() -> None:
