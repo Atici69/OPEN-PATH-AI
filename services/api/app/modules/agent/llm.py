@@ -19,7 +19,7 @@ class AgentModelError(Exception):
         self.status_code = status_code
 
 
-SYSTEM_PROMPT = """You are the intent parser for OPEN PATH AI, an accessibility and mobility assistant.
+SYSTEM_PROMPT = """You are the intent parser for OPEN PATH AI, an accessibility and mobility\nassistant.
 Return exactly one JSON object and no markdown.
 Never call tools, execute actions, claim that a place is accessible, or grant user consent.
 Never invent coordinates, addresses, providers, place IDs, or accessibility facts.
@@ -99,7 +99,7 @@ def _clarification(intent: AgentIntent) -> str | None:
     ):
         return "Başlangıç ve hedef konumunu paylaşır mısınız?"
     if intent.goal == "plan_route":
-        return "Başlangıç ve hedefi haritada seçip doğrular mısınız? Metin henüz koordinata çevrilmedi."
+        return (\n            "Başlangıç ve hedefi haritada seçip doğrular mısınız? "\n            "Metin henüz koordinata çevrilmedi."\n        )
     if intent.goal == "report_barrier" and intent.barrier_type is None:
         return "Hangi erişim engelini bildirmek istiyorsunuz?"
     if intent.goal == "report_barrier" and not intent.place_reference:
