@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-import hashlib
-import time
+from hashlib import sha256
+from time import monotonic, time
 
 from redis.asyncio import Redis
 
@@ -31,7 +31,7 @@ class RateLimiter:
 
     @staticmethod
     def client_key(client_host: str, policy: str, bucket: int) -> str:
-        digest = hashlib.sha256(client_host.encode("utf-8")).hexdigest()[:24]
+        digest = sha256(client_host.encode("utf-8")).hexdigest()[:24]
         return f"openpath:ratelimit:{policy}:{digest}:{bucket}"
 
     async def allow(self, key: str, limit: int, window_seconds: int) -> tuple[bool, int]:
@@ -42,7 +42,7 @@ class RateLimiter:
         except Exception as error:
             if self.environment != "dev":
                 raise RateLimitBackendUnavailable from error
-            now = time.monotonic()
+            now = monotonic()
             count, expires_at = self._memory.get(key, (0, 0.0))
             if now >= expires_at:
                 count, expires_at = 0, now + window_seconds
@@ -60,7 +60,7 @@ class RateLimiter:
 
         if count <= limit:
             return True, 0
-        retry_after = window_seconds - (int(time.time()) % window_seconds)
+        retry_after = window_seconds - (int(time()) % window_seconds)
         return False, max(1, retry_after)
 
     def clear_memory(self) -> None:
