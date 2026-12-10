@@ -69,7 +69,10 @@ def test_plan_rejects_missing_route_coordinates() -> None:
 
 def test_agent_endpoints_require_authentication(client: TestClient) -> None:
     assert client.get("/v1/agent/tools").status_code == 401
-    assert client.post("/v1/agent/plan", json={"goal": "find_places"}).status_code == 401
+    assert client.post(
+        "/v1/agent/plan",
+        json={"goal": "find_places", "query": "metro"},
+    ).status_code == 401
 
 
 def test_authenticated_user_can_request_a_plan(client: TestClient) -> None:
