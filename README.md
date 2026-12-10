@@ -12,7 +12,7 @@ Aşama 1 (hesap, kimlik doğrulama ve erişilebilirlik profili), Aşama 2 (mekâ
 | OP-1–OP-4 | Monorepo, compose, migration, CI ve sır taraması | Kod mevcut; Compose/PostgreSQL canlı ortam doğrulaması ayrıca gerekir |
 | OP-5–OP-8 | Kayıt, oturum, rol, profil, veri dışa aktarma/silme | Kod mevcut; e-posta gönderimi DEMO |
 | Aşama 2 | Mekân, giriş, erişim özellikleri, kanıt ve durum geçmişi | API mevcut; kanıt doğrulaması rol/kurum yetkisiyle sınırlandırılır |
-| Aşama 3 | Harita kutusu, rota kayıtları, geri bildirim | Demo motoru main'de; isteğe bağlı Valhalla yaya rota entegrasyonu PR #13 üzerinde test ediliyor. Erişilebilirlik garantisi vermez |
+| Aşama 3 | Harita kutusu, rota kayıtları, geri bildirim | Demo motoru ve isteğe bağlı Valhalla yaya rota entegrasyonu main'de; gerçek Valhalla sunucusu için VALHALLA_BASE_URL gerekir. Erişilebilirlik garantisi vermez |
 | Aşama 4 | Engel bildirimi, engel çözümü, rota seçenekleri ve yeniden planlama | API ve testler mevcut; gerçek yol ağı/gerçek zamanlı bildirim yok, rota DEMO |
 | Aşama 5 | Güvenlik tabanı | Redis tabanlı hız sınırı, refresh-token tekrar kullanım koruması, access-token iptali ve temel üretim kontrolleri main'de; yedekleme ve operasyonel KVKK işleri açık |
 | Aşama 6–7 | Erişilebilir web temeli ve TR/EN/AR | Ana sayfada dil seçimi, RTL ve temel klavye erişimi var; tüm ürün akışları çevrilmiş veya WCAG 2.2 AA onaylı değil |
