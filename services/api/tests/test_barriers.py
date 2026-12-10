@@ -23,12 +23,12 @@ def _user_token(client: TestClient, email: str) -> str:
     return response.json()["access_token"]
 
 
-def _org_token(client: TestClient, db_path, email: str) -> str:
+def _org_token(client: TestClient, db_path, email: str, role: str = "org_admin") -> str:
     import sqlite3
 
     _register(client, email)
     with sqlite3.connect(db_path) as connection:
-        connection.execute("UPDATE users SET role='org_admin' WHERE email=?", (email,))
+        connection.execute("UPDATE users SET role=? WHERE email=?", (role, email))
         connection.commit()
     response = client.post("/v1/auth/login", json={"email": email, "password": PASSWORD})
     assert response.status_code == 200, response.text
@@ -46,6 +46,8 @@ def test_create_barrier(client: TestClient) -> None:
     data = response.json()
     assert data["barrier_type"] == "stairs"
     assert data["status"] == "active"
+    assert "reporter_id" not in data
+    assert "resolved_by" not in data
 
 
 def test_create_barrier_invalid_type(client: TestClient) -> None:
@@ -71,6 +73,9 @@ def test_list_barriers_bbox(client: TestClient) -> None:
     )
     assert response.status_code == 200
     assert len(response.json()) >= 1
+    for item in response.json():
+        assert "reporter_id" not in item
+        assert "resolved_by" not in item
 
 
 def test_expired_barrier_not_listed(client: TestClient) -> None:
@@ -102,21 +107,30 @@ def test_resolve_barrier_permission(client: TestClient, db_path) -> None:
         headers=_headers(user_token),
     )
     bid = created.json()["id"]
-    # normal user cannot resolve
     response = client.patch(
         f"/v1/barriers/{bid}/resolve",
         json={"status": "resolved"},
         headers=_headers(user_token),
     )
     assert response.status_code == 403
+
     org_token = _org_token(client, db_path, "orgresolve@example.com")
     response = client.patch(
         f"/v1/barriers/{bid}/resolve",
         json={"status": "resolved", "note": "tamam"},
         headers=_headers(org_token),
     )
+    assert response.status_code == 403
+
+    city_token = _org_token(client, db_path, "cityresolve@example.com", role="city_admin")
+    response = client.patch(
+        f"/v1/barriers/{bid}/resolve",
+        json={"status": "resolved", "note": "tamam"},
+        headers=_headers(city_token),
+    )
     assert response.status_code == 200
     assert response.json()["status"] == "resolved"
+    assert "resolved_by" not in response.json()
 
 
 def test_route_options_at_least_two(client: TestClient) -> None:
@@ -163,4 +177,5 @@ def test_barriers_public_no_personal_data(client: TestClient) -> None:
     assert response.status_code == 200
     for item in response.json():
         assert "email" not in item
-        assert "reporter_id" in item  # may be null; field presence ok
+        assert "reporter_id" not in item
+        assert "resolved_by" not in item
