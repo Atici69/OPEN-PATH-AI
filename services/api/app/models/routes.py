@@ -1,6 +1,6 @@
 """Aşama 3: rota istekleri ve adımları."""
 
-from __future__ import annotations
+from __future__ import annotations  # noqa: I001
 
 import uuid
 from datetime import datetime
