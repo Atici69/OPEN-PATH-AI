@@ -186,3 +186,25 @@ def test_step_free_route_requires_accessible_public_entrance(client: TestClient,
     allowed = client.post("/v1/routes", json=payload, headers=_headers(user_token))
     assert allowed.status_code == 201
     assert any(step.get("place_id") == place["id"] for step in allowed.json()["steps"])
+
+
+def test_route_options_do_not_duplicate_existing_step_free_constraint(client: TestClient) -> None:
+    token = _user_token(client, "stepfree-options@example.com")
+    created = client.post(
+        "/v1/routes",
+        json={
+            "origin_latitude": 41.0,
+            "origin_longitude": 29.0,
+            "destination_latitude": 41.01,
+            "destination_longitude": 29.01,
+            "needs": ["no_stairs"],
+        },
+        headers=_headers(token),
+    )
+    assert created.status_code == 201, created.text
+    response = client.post(
+        f"/v1/routes/{created.json()['id']}/options",
+        headers=_headers(token),
+    )
+    assert response.status_code == 200
+    assert len(response.json()) == 1
