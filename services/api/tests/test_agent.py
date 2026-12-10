@@ -1,11 +1,8 @@
-"""Ajan planlama çekirdeği: izin listesi, rıza ve yan etki sınırları."""
+"""Ajan planı, rıza kapısı, gerçek araç yürütme ve kullanıcı izolasyonu."""
 
-import pytest
 from fastapi.testclient import TestClient
 
 from app.modules.agent.registry import list_tools
-from app.modules.agent.schemas import AgentPlanRequest
-from app.modules.agent.service import create_plan
 from tests.helpers import auth_header, new_user
 
 
@@ -18,73 +15,181 @@ def test_tool_registry_contains_only_declared_tools() -> None:
     }
 
 
-def test_route_plan_waits_for_user_consent_and_does_not_execute() -> None:
-    payload = AgentPlanRequest.model_validate(
-        {
-            "goal": "plan_route",
-            "origin": {"latitude": 41.0, "longitude": 29.0},
-            "destination": {"latitude": 41.01, "longitude": 29.01},
-        }
-    )
-    plan = create_plan(payload)
-    assert plan.actions[0].status == "awaiting_consent"
-    assert plan.execution_performed is False
-    assert plan.actions[0].execution_performed is False
-    assert plan.model_backed is False
-
-
-def test_explicit_barrier_consent_changes_plan_status_only() -> None:
-    payload = AgentPlanRequest.model_validate(
-        {
-            "goal": "report_barrier",
-            "place_id": "8d7a6c2a-4a56-4c3c-9d35-8e4c3fcdab01",
-            "barrier_type": "broken_elevator",
-            "consent_granted": True,
-        }
-    )
-    plan = create_plan(payload)
-    assert plan.actions[0].status == "proposed"
-    assert plan.actions[0].consent_granted is True
-    assert plan.execution_performed is False
-
-
-def test_provider_contact_is_unavailable_and_requires_human_approval() -> None:
-    payload = AgentPlanRequest.model_validate(
-        {
-            "goal": "contact_provider",
-            "provider_reference": "provider-123",
-            "consent_granted": True,
-        }
-    )
-    plan = create_plan(payload)
-    assert plan.actions[0].status == "unavailable"
-    assert plan.actions[0].requires_human_approval is True
-    assert plan.execution_performed is False
-
-
-def test_plan_rejects_missing_route_coordinates() -> None:
-    with pytest.raises(ValueError):
-        AgentPlanRequest.model_validate({"goal": "plan_route"})
-
-
 def test_agent_endpoints_require_authentication(client: TestClient) -> None:
     assert client.get("/v1/agent/tools").status_code == 401
+    assert client.get("/v1/agent/runs").status_code == 401
     assert client.post(
         "/v1/agent/plan",
         json={"goal": "find_places", "query": "metro"},
     ).status_code == 401
 
 
-def test_authenticated_user_can_request_a_plan(client: TestClient) -> None:
-    tokens = new_user(client, "agent-user@example.com")
+def test_authenticated_user_can_execute_read_only_place_search(
+    client: TestClient,
+) -> None:
+    tokens = new_user(client, "agent-search@example.com")
+    headers = auth_header(tokens)
+    planned = client.post(
+        "/v1/agent/plan",
+        json={"goal": "find_places", "query": "erişilebilir hastane", "locale": "tr"},
+        headers=headers,
+    )
+    assert planned.status_code == 201, planned.text
+    plan = planned.json()
+    assert plan["model_backed"] is False
+    assert plan["execution_performed"] is False
+    assert plan["actions"][0]["tool"] == "places.search"
+    assert plan["actions"][0]["status"] == "proposed"
+
+    executed = client.post(
+        f"/v1/agent/runs/{plan['plan_id']}/execute",
+        json={"consent_granted": False},
+        headers=headers,
+    )
+    assert executed.status_code == 200, executed.text
+    body = executed.json()
+    assert body["status"] == "completed"
+    assert body["execution_performed"] is True
+    assert body["consent_recorded"] is False
+    assert body["result"]["total"] == 0
+
+    history = client.get("/v1/agent/runs", headers=headers)
+    assert history.status_code == 200
+    assert history.json()[0]["status"] == "completed"
+
+
+def test_route_execution_requires_separate_explicit_consent(
+    client: TestClient,
+) -> None:
+    tokens = new_user(client, "agent-route@example.com")
+    headers = auth_header(tokens)
+    planned = client.post(
+        "/v1/agent/plan",
+        json={
+            "goal": "plan_route",
+            "origin": {"latitude": 41.0, "longitude": 29.0},
+            "destination": {"latitude": 41.01, "longitude": 29.01},
+        },
+        headers=headers,
+    )
+    assert planned.status_code == 201, planned.text
+    plan_id = planned.json()["plan_id"]
+    assert planned.json()["actions"][0]["status"] == "awaiting_consent"
+
+    denied = client.post(
+        f"/v1/agent/runs/{plan_id}/execute",
+        json={"consent_granted": False},
+        headers=headers,
+    )
+    assert denied.status_code == 403
+
+    executed = client.post(
+        f"/v1/agent/runs/{plan_id}/execute",
+        json={"consent_granted": True},
+        headers=headers,
+    )
+    assert executed.status_code == 200, executed.text
+    assert executed.json()["status"] == "completed"
+    assert executed.json()["consent_recorded"] is True
+    assert executed.json()["result"]["route_id"]
+
+
+def test_barrier_report_requires_consent_and_creates_real_report(
+    client: TestClient,
+) -> None:
+    tokens = new_user(client, "agent-barrier@example.com")
+    headers = auth_header(tokens)
+    planned = client.post(
+        "/v1/agent/plan",
+        json={
+            "goal": "report_barrier",
+            "latitude": 41.0,
+            "longitude": 29.0,
+            "barrier_type": "broken_elevator",
+            "description": "Asansör hizmet dışı.",
+        },
+        headers=headers,
+    )
+    assert planned.status_code == 201, planned.text
+    plan_id = planned.json()["plan_id"]
+
+    denied = client.post(
+        f"/v1/agent/runs/{plan_id}/execute",
+        json={"consent_granted": False},
+        headers=headers,
+    )
+    assert denied.status_code == 403
+
+    executed = client.post(
+        f"/v1/agent/runs/{plan_id}/execute",
+        json={"consent_granted": True},
+        headers=headers,
+    )
+    assert executed.status_code == 200, executed.text
+    assert executed.json()["status"] == "completed"
+    assert executed.json()["result"]["barrier_type"] == "broken_elevator"
+    assert executed.json()["result"]["status"] == "active"
+
+
+def test_provider_contact_remains_unavailable(client: TestClient) -> None:
+    tokens = new_user(client, "agent-provider@example.com")
+    headers = auth_header(tokens)
+    planned = client.post(
+        "/v1/agent/plan",
+        json={
+            "goal": "contact_provider",
+            "provider_reference": "provider-123",
+        },
+        headers=headers,
+    )
+    assert planned.status_code == 201, planned.text
+    executed = client.post(
+        f"/v1/agent/runs/{planned.json()['plan_id']}/execute",
+        json={"consent_granted": True},
+        headers=headers,
+    )
+    assert executed.status_code == 200
+    assert executed.json()["status"] == "unavailable"
+    assert executed.json()["execution_performed"] is False
+
+
+def test_agent_plan_cannot_be_executed_by_another_user(client: TestClient) -> None:
+    owner_tokens = new_user(client, "agent-owner@example.com")
+    other_tokens = new_user(client, "agent-other@example.com")
+    planned = client.post(
+        "/v1/agent/plan",
+        json={"goal": "find_places", "query": "metro"},
+        headers=auth_header(owner_tokens),
+    )
+    assert planned.status_code == 201
+    denied = client.post(
+        f"/v1/agent/runs/{planned.json()['plan_id']}/execute",
+        json={},
+        headers=auth_header(other_tokens),
+    )
+    assert denied.status_code == 404
+
+
+def test_completed_agent_plan_cannot_be_executed_twice(client: TestClient) -> None:
+    tokens = new_user(client, "agent-once@example.com")
+    headers = auth_header(tokens)
+    planned = client.post(
+        "/v1/agent/plan",
+        json={"goal": "find_places", "query": "metro"},
+        headers=headers,
+    )
+    plan_id = planned.json()["plan_id"]
+    first = client.post(f"/v1/agent/runs/{plan_id}/execute", json={}, headers=headers)
+    assert first.status_code == 200
+    second = client.post(f"/v1/agent/runs/{plan_id}/execute", json={}, headers=headers)
+    assert second.status_code == 409
+
+
+def test_agent_plan_validates_required_route_coordinates(client: TestClient) -> None:
+    tokens = new_user(client, "agent-invalid@example.com")
     response = client.post(
         "/v1/agent/plan",
-        json={"goal": "find_places", "query": "hastane", "locale": "tr"},
+        json={"goal": "plan_route"},
         headers=auth_header(tokens),
     )
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert body["model_backed"] is False
-    assert body["execution_performed"] is False
-    assert body["actions"][0]["tool"] == "places.search"
-    assert body["actions"][0]["status"] == "proposed"
+    assert response.status_code == 422
