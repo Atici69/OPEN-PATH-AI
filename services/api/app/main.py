@@ -60,6 +60,7 @@ def create_app() -> FastAPI:
     async def security_headers(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
+        response: Response
         policy = RATE_LIMIT_POLICIES.get(f"{request.method} {request.url.path}")
         if policy is not None:
             client_host = request.client.host if request.client else "unknown"
