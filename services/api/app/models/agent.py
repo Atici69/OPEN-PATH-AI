@@ -1,5 +1,7 @@
 """Ajan planı ve araç yürütme denetim izi."""
 
+# ruff: noqa: I001
+
 from __future__ import annotations
 
 import uuid
