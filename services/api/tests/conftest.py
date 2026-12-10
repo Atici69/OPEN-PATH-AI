@@ -51,6 +51,8 @@ def clean_database() -> Iterator[None]:
     yield
     with sqlite3.connect(_DB_PATH) as connection:
         for table in (
+            "route_steps",
+            "route_requests",
             "access_status_history",
             "evidence_records",
             "access_features",
