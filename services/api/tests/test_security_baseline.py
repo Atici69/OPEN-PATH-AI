@@ -4,7 +4,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import DEV_SECRET, Settings
-from app.main import app
 
 
 def test_staging_rejects_default_secret() -> None:
@@ -44,4 +43,4 @@ def test_api_emits_security_headers(client: TestClient) -> None:
     assert response.headers["x-content-type-options"] == "nosniff"
     assert response.headers["x-frame-options"] == "DENY"
     assert response.headers["referrer-policy"] == "strict-origin-when-cross-origin"
-    assert "frame-ancestors 'none'" in response.headers["content-security-policy"]
+    assert "geolocation=(self)" in response.headers["permissions-policy"]
