@@ -64,6 +64,7 @@ def clean_database() -> Iterator[None]:
             "organizations",
             "auth_tokens",
             "refresh_tokens",
+            "revoked_access_tokens",
             "audit_logs",
             "user_preferences",
             "access_profiles",

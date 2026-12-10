@@ -118,12 +118,24 @@ def test_refresh_reuse_revokes_remaining_sessions(client: TestClient) -> None:
     assert rotated.status_code == 200
     second = rotated.json()
     assert second["refresh_token"] != first["refresh_token"]
+    old_access = client.get(
+        "/v1/me", headers={"Authorization": f"Bearer {first['access_token']}"}
+    )
+    assert old_access.status_code == 401
+    current_access = client.get(
+        "/v1/me", headers={"Authorization": f"Bearer {second['access_token']}"}
+    )
+    assert current_access.status_code == 200
 
     reuse = client.post("/v1/auth/refresh", json={"refresh_token": first["refresh_token"]})
     assert reuse.status_code == 401
 
     third = client.post("/v1/auth/refresh", json={"refresh_token": second["refresh_token"]})
     assert third.status_code == 401
+    revoked_access = client.get(
+        "/v1/me", headers={"Authorization": f"Bearer {second['access_token']}"}
+    )
+    assert revoked_access.status_code == 401
 
 
 def test_logout_revokes_refresh_token(client: TestClient) -> None:
@@ -132,6 +144,10 @@ def test_logout_revokes_refresh_token(client: TestClient) -> None:
 
     logout = client.post("/v1/auth/logout", json={"refresh_token": tokens["refresh_token"]})
     assert logout.status_code == 200
+    access_after_logout = client.get(
+        "/v1/me", headers={"Authorization": f"Bearer {tokens['access_token']}"}
+    )
+    assert access_after_logout.status_code == 401
 
     after = client.post("/v1/auth/refresh", json={"refresh_token": tokens["refresh_token"]})
     assert after.status_code == 401

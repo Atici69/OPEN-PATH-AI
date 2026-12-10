@@ -35,6 +35,8 @@ def test_session_can_be_revoked(client: TestClient) -> None:
     assert revoked.status_code == 200
     after = client.post("/v1/auth/refresh", json={"refresh_token": other["refresh_token"]})
     assert after.status_code == 401
+    old_access = client.get("/v1/me", headers=auth_header(other))
+    assert old_access.status_code == 401
 
 
 def test_email_verification_flow(client: TestClient) -> None:
@@ -77,6 +79,7 @@ def test_password_reset_changes_password_and_revokes_sessions(client: TestClient
     assert client.post(
         "/v1/auth/refresh", json={"refresh_token": tokens["refresh_token"]}
     ).status_code == 401
+    assert client.get("/v1/me", headers=auth_header(tokens)).status_code == 401
 
 
 def test_password_forgot_does_not_reveal_unknown_email(client: TestClient) -> None:
@@ -109,6 +112,7 @@ def test_delete_account_blocks_login_and_refresh(client: TestClient, db_path: Pa
     assert client.post(
         "/v1/auth/refresh", json={"refresh_token": tokens["refresh_token"]}
     ).status_code == 401
+    assert client.get("/v1/me", headers=auth_header(tokens)).status_code == 401
 
     with sqlite3.connect(db_path) as connection:
         email, active = connection.execute(
