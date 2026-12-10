@@ -68,9 +68,18 @@ def new_refresh_token() -> str:
     return secrets.token_urlsafe(48)
 
 
-def hash_refresh_token(token: str) -> str:
+def new_opaque_token() -> str:
+    """E-posta doğrulama ve parola sıfırlama belirteci."""
+    return secrets.token_urlsafe(32)
+
+
+def hash_token(token: str) -> str:
     """Veritabanında yalnızca özet tutulur."""
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def hash_refresh_token(token: str) -> str:
+    return hash_token(token)
 
 
 def as_utc(value: datetime) -> datetime:

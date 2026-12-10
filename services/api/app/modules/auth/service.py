@@ -1,18 +1,22 @@
-"""Kimlik doğrulama iş kuralları. Router ince kalır."""
+"""Kimlik doğrulama ve hesap iş kuralları. Router ince kalır."""
 
 from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.models import AuditLog, RefreshToken, User
+from app.models import AccessProfile, AuditLog, AuthToken, RefreshToken, User, UserPreference
 from app.modules.auth import security
 
 INVALID_CREDENTIALS = "E-posta veya parola hatalı."
+
+EMAIL_TOKEN_HOURS = 24
+RESET_TOKEN_HOURS = 1
 
 
 class AuthError(Exception):
@@ -89,13 +93,20 @@ async def authenticate(session: AsyncSession, email: str, password: str) -> User
     return user
 
 
-async def issue_tokens(session: AsyncSession, user: User) -> tuple[str, str, int]:
+async def issue_tokens(
+    session: AsyncSession,
+    user: User,
+    device_name: str | None = None,
+    user_agent: str | None = None,
+) -> tuple[str, str, int]:
     access_token, expires_in = security.create_access_token(str(user.id), user.role)
     raw_refresh = security.new_refresh_token()
     session.add(
         RefreshToken(
             user_id=user.id,
             token_hash=security.hash_refresh_token(raw_refresh),
+            device_name=device_name,
+            user_agent=user_agent[:255] if user_agent else None,
             expires_at=datetime.now(UTC) + timedelta(days=settings.refresh_token_days),
         )
     )
@@ -118,8 +129,9 @@ async def rotate_refresh_token(session: AsyncSession, raw_token: str) -> tuple[s
         raise AuthError("Yenileme belirteci geçersiz.", status_code=401)
 
     stored.revoked_at = now
+    stored.last_used_at = now
     await session.commit()
-    return await issue_tokens(session, user)
+    return await issue_tokens(session, user, stored.device_name, stored.user_agent)
 
 
 async def revoke_refresh_token(session: AsyncSession, raw_token: str) -> None:
@@ -129,3 +141,182 @@ async def revoke_refresh_token(session: AsyncSession, raw_token: str) -> None:
         return
     stored.revoked_at = datetime.now(UTC)
     await session.commit()
+
+
+async def _issue_auth_token(session: AsyncSession, user: User, kind: str, hours: int) -> str:
+    raw = security.new_opaque_token()
+    session.add(
+        AuthToken(
+            user_id=user.id,
+            kind=kind,
+            token_hash=security.hash_token(raw),
+            expires_at=datetime.now(UTC) + timedelta(hours=hours),
+        )
+    )
+    await session.commit()
+    return raw
+
+
+async def _consume_auth_token(session: AsyncSession, raw_token: str, kind: str) -> AuthToken:
+    stored = await session.scalar(
+        select(AuthToken).where(
+            AuthToken.token_hash == security.hash_token(raw_token), AuthToken.kind == kind
+        )
+    )
+    now = datetime.now(UTC)
+    if stored is None or stored.used_at is not None:
+        raise AuthError("Belirteç geçersiz veya daha önce kullanılmış.", status_code=400)
+    if security.as_utc(stored.expires_at) <= now:
+        raise AuthError("Belirtecin süresi dolmuş.", status_code=400)
+    stored.used_at = now
+    return stored
+
+
+async def request_email_verification(session: AsyncSession, user: User) -> str:
+    if user.email_verified_at is not None:
+        raise AuthError("E-posta zaten doğrulanmış.", status_code=409)
+    raw = await _issue_auth_token(session, user, "email_verify", EMAIL_TOKEN_HOURS)
+    await _audit(session, "auth.email_verification_requested", user.id)
+    await session.commit()
+    return raw
+
+
+async def confirm_email_verification(session: AsyncSession, raw_token: str) -> None:
+    stored = await _consume_auth_token(session, raw_token, "email_verify")
+    user = await session.get(User, stored.user_id)
+    if user is None or user.deleted_at is not None:
+        raise AuthError("Belirteç geçersiz.", status_code=400)
+    user.email_verified_at = datetime.now(UTC)
+    await _audit(session, "auth.email_verified", user.id)
+    await session.commit()
+
+
+async def request_password_reset(session: AsyncSession, email: str) -> str | None:
+    normalized = email.strip().lower()
+    user = await session.scalar(
+        select(User).where(User.email == normalized, User.deleted_at.is_(None))
+    )
+    if user is None or not user.is_active:
+        # Kullanıcı yoklamasını engellemek için yine de başarılı yanıt verilir.
+        return None
+    raw = await _issue_auth_token(session, user, "password_reset", RESET_TOKEN_HOURS)
+    await _audit(session, "auth.password_reset_requested", user.id)
+    await session.commit()
+    return raw
+
+
+async def reset_password(session: AsyncSession, raw_token: str, new_password: str) -> None:
+    stored = await _consume_auth_token(session, raw_token, "password_reset")
+    user = await session.get(User, stored.user_id)
+    if user is None or user.deleted_at is not None or not user.is_active:
+        raise AuthError("Belirteç geçersiz.", status_code=400)
+
+    now = datetime.now(UTC)
+    user.password_hash = security.hash_password(new_password)
+    user.failed_login_count = 0
+    user.locked_until = None
+    await session.execute(
+        update(RefreshToken)
+        .where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))
+        .values(revoked_at=now)
+    )
+    await _audit(session, "auth.password_reset", user.id)
+    await session.commit()
+
+
+async def list_sessions(session: AsyncSession, user: User) -> list[RefreshToken]:
+    now = datetime.now(UTC)
+    rows = (
+        await session.scalars(
+            select(RefreshToken)
+            .where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))
+            .order_by(RefreshToken.created_at.desc())
+        )
+    ).all()
+    return [item for item in rows if security.as_utc(item.expires_at) > now]
+
+
+async def revoke_session(session: AsyncSession, user: User, session_id: str) -> None:
+    try:
+        parsed_id = uuid.UUID(session_id)
+    except ValueError as error:
+        raise AuthError("Oturum bulunamadı.", status_code=404) from error
+
+    stored = await session.get(RefreshToken, parsed_id)
+    if stored is None or stored.user_id != user.id:
+        raise AuthError("Oturum bulunamadı.", status_code=404)
+    if stored.revoked_at is None:
+        stored.revoked_at = datetime.now(UTC)
+        await _audit(session, "auth.session_revoked", user.id, session_id=str(stored.id))
+        await session.commit()
+
+
+async def delete_account(session: AsyncSession, user: User) -> None:
+    now = datetime.now(UTC)
+    user.deleted_at = now
+    user.is_active = False
+    # E-posta adresini serbest bırak; kişisel veri tutma.
+    user.email = f"deleted+{user.id}@invalid.local"
+    await session.execute(
+        update(RefreshToken)
+        .where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))
+        .values(revoked_at=now)
+    )
+    await _audit(session, "account.deleted", user.id)
+    await session.commit()
+
+
+async def export_account(session: AsyncSession, user: User) -> dict[str, Any]:
+    profile = await session.scalar(
+        select(AccessProfile).where(
+            AccessProfile.user_id == user.id, AccessProfile.deleted_at.is_(None)
+        )
+    )
+    preferences = await session.scalar(
+        select(UserPreference).where(UserPreference.user_id == user.id)
+    )
+    sessions = (
+        await session.scalars(
+            select(RefreshToken)
+            .where(RefreshToken.user_id == user.id)
+            .order_by(RefreshToken.created_at.desc())
+        )
+    ).all()
+    events = (
+        await session.scalars(
+            select(AuditLog)
+            .where(AuditLog.actor_id == user.id)
+            .order_by(AuditLog.created_at.desc())
+            .limit(100)
+        )
+    ).all()
+
+    return {
+        "exported_at": datetime.now(UTC),
+        "user": {
+            "id": str(user.id),
+            "email": user.email,
+            "role": user.role,
+            "email_verified": user.email_verified,
+            "created_at": user.created_at,
+        },
+        "access_profile": None
+        if profile is None
+        else {"name": profile.name, "needs": profile.needs, "notes": profile.notes},
+        "preferences": None
+        if preferences is None
+        else {"locale": preferences.locale, "settings": preferences.settings},
+        "sessions": [
+            {
+                "id": str(item.id),
+                "device_name": item.device_name,
+                "created_at": item.created_at,
+                "expires_at": item.expires_at,
+                "revoked": item.revoked_at is not None,
+            }
+            for item in sessions
+        ],
+        "security_events": [
+            {"action": item.action, "at": item.created_at, "meta": item.meta} for item in events
+        ],
+    }

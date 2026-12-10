@@ -3,8 +3,17 @@
 from __future__ import annotations
 
 import uuid
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+
+
+def check_password_strength(value: str) -> str:
+    if len(value) < 10:
+        raise ValueError("Parola en az 10 karakter olmalı.")
+    if not any(c.isalpha() for c in value) or not any(c.isdigit() for c in value):
+        raise ValueError("Parola en az bir harf ve bir rakam içermeli.")
+    return value
 
 
 class RegisterRequest(BaseModel):
@@ -14,9 +23,7 @@ class RegisterRequest(BaseModel):
     @field_validator("password")
     @classmethod
     def password_needs_letter_and_digit(cls, value: str) -> str:
-        if not any(c.isalpha() for c in value) or not any(c.isdigit() for c in value):
-            raise ValueError("Parola en az bir harf ve bir rakam içermeli.")
-        return value
+        return check_password_strength(value)
 
 
 class LoginRequest(BaseModel):
@@ -30,6 +37,7 @@ class UserOut(BaseModel):
     id: uuid.UUID
     email: str
     role: str
+    email_verified: bool
 
 
 class TokenPair(BaseModel):
@@ -45,3 +53,29 @@ class RefreshRequest(BaseModel):
 
 class MessageOut(BaseModel):
     message: str
+
+
+class TokenConfirmRequest(BaseModel):
+    token: str = Field(min_length=10, max_length=200)
+
+
+class PasswordForgotRequest(BaseModel):
+    email: EmailStr
+
+
+class PasswordResetRequest(BaseModel):
+    token: str = Field(min_length=10, max_length=200)
+    new_password: str = Field(min_length=10, max_length=128)
+
+    @field_validator("new_password")
+    @classmethod
+    def password_needs_letter_and_digit(cls, value: str) -> str:
+        return check_password_strength(value)
+
+
+class TokenDeliveryOut(BaseModel):
+    """Belirteç nasıl iletildi? Demo modunda belirteç yanıtta döner."""
+
+    delivery: Literal["email", "demo", "not_configured"]
+    message: str
+    debug_token: str | None = None
