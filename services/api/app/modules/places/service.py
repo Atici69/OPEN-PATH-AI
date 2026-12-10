@@ -360,6 +360,33 @@ STATUS_PRIORITY = {
 }
 
 
+def _infer_status_from_description(description: str | None) -> str | None:
+    """Conservative legacy hint parser; explicit negative phrases take priority."""
+    text = (description or "").strip().lower()
+    if any(
+        phrase in text
+        for phrase in (
+            "erişilebilir değil",
+            "erisilebilir degil",
+            "not accessible",
+            "not wheelchair accessible",
+            "inaccessible",
+            "erişilemez",
+            "erisilemez",
+        )
+    ):
+        return "inaccessible"
+    if "geçici" in text or "temporary" in text or "closed" in text:
+        return "temporarily_closed"
+    if "tadilat" in text or "reconstruction" in text or "repair" in text:
+        return "under_reconstruction"
+    if "kısmen" in text or "partially" in text:
+        return "partially_accessible"
+    if "erişilebilir" in text or "accessible" in text:
+        return "accessible"
+    return None
+
+
 async def recompute_feature_status(
     session: AsyncSession,
     feature_id: uuid.UUID,
@@ -417,17 +444,9 @@ async def recompute_feature_status(
     else:
         implied: set[str] = set()
         for r in observed:
-            text = (r.description or "").lower()
-            if "geçici" in text or "temporary" in text or "closed" in text:
-                implied.add("temporarily_closed")
-            elif "tadilat" in text or "reconstruction" in text or "repair" in text:
-                implied.add("under_reconstruction")
-            elif "erişilemez" in text or "inaccessible" in text:
-                implied.add("inaccessible")
-            elif "kısmen" in text or "partial" in text:
-                implied.add("partially_accessible")
-            elif "erişilebilir" in text or "accessible" in text:
-                implied.add("accessible")
+            inferred = _infer_status_from_description(r.description)
+            if inferred is not None:
+                implied.add(inferred)
         if len(implied) > 1:
             new_status = "conflicting"
         elif len(implied) == 1:
@@ -439,17 +458,9 @@ async def recompute_feature_status(
     if new_status != "conflicting" and len(observed) >= 2:
         implied_all: set[str] = set()
         for r in observed:
-            text = (r.description or "").lower()
-            if "geçici" in text or "temporary" in text or "closed" in text:
-                implied_all.add("temporarily_closed")
-            elif "tadilat" in text or "reconstruction" in text or "repair" in text:
-                implied_all.add("under_reconstruction")
-            elif "erişilemez" in text or "inaccessible" in text:
-                implied_all.add("inaccessible")
-            elif "kısmen" in text or "partial" in text:
-                implied_all.add("partially_accessible")
-            elif "erişilebilir" in text or "accessible" in text:
-                implied_all.add("accessible")
+            inferred = _infer_status_from_description(r.description)
+            if inferred is not None:
+                implied_all.add(inferred)
         if len(implied_all) > 1:
             new_status = "conflicting"
 
