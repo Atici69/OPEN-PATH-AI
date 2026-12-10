@@ -8,6 +8,7 @@ import uuid
 
 from app.modules.agent.registry import get_tool, list_tools
 from app.modules.agent.schemas import (
+    AgentGoal,
     AgentPlanActionOut,
     AgentPlanOut,
     AgentPlanRequest,
@@ -49,12 +50,13 @@ def _status(
 
 
 def create_plan(payload: AgentPlanRequest) -> AgentPlanOut:
-    goal_tool: AgentToolName = {
+    goal_to_tool: dict[AgentGoal, AgentToolName] = {
         "find_places": "places.search",
         "plan_route": "routes.plan",
         "report_barrier": "barriers.report",
         "contact_provider": "providers.contact",
-    }[payload.goal]
+    }
+    goal_tool = goal_to_tool[payload.goal]
     tool = get_tool(goal_tool)
     status = _status(
         available=tool.available,
