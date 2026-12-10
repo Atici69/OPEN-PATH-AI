@@ -52,6 +52,12 @@ def _owns(user: User, place: Place) -> bool:
 async def create_place(session: AsyncSession, user: User, data: PlaceIn) -> Place:
     if not _can_manage(user):
         raise PlaceError("Bu işlem için yetki yok.", 403)
+    if (
+        user.role not in ADMIN_ROLES
+        and data.organization_id is not None
+        and data.organization_id != user.organization_id
+    ):
+        raise PlaceError("Başka bir kuruma mekân ekleme yetkiniz yok.", 403)
     place = Place(
         organization_id=(
             data.organization_id if data.organization_id is not None else user.organization_id
@@ -328,6 +334,9 @@ async def verify_evidence(
 ) -> EvidenceRecord:
     if not _can_verify(user):
         raise PlaceError("Bu işlem için yetki yok.", 403)
+    place = await get_place(session, record.place_id)
+    if place is None or place.deleted_at is not None or not _owns(user, place):
+        raise PlaceError("Bu kuruma ait kanıtı doğrulama yetkiniz yok.", 403)
     if data.verification_status not in ("verified", "rejected", "outdated"):
         raise PlaceError("Geçersiz doğrulama durumu.", 400)
     record.verification_status = data.verification_status
