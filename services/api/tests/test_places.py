@@ -454,3 +454,34 @@ def test_public_evidence_and_history_hide_actor_identifiers(client: TestClient, 
     history = client.get(f"/v1/places/{place['id']}/history").json()
     assert history
     assert "changed_by" not in history[0]
+
+
+def test_negative_accessibility_description_never_becomes_accessible(client: TestClient, db_path) -> None:
+    org_token = _org_token(client, db_path, "negative-status-org@example.com")
+    place = _create_place(client, org_token)
+    feature = client.post(
+        f"/v1/places/{place['id']}/features",
+        json={"feature_type": "ramp", "status": "unknown"},
+        headers=_headers(org_token),
+    ).json()
+    reporter = _user_token(client, "negative-status-reporter@example.com")
+    evidence = client.post(
+        f"/v1/places/{place['id']}/evidence",
+        json={
+            "source_type": "user_report",
+            "feature_id": feature["id"],
+            "description": "Rampa erişilebilir değil",
+        },
+        headers=_headers(reporter),
+    ).json()
+    verifier = _org_token(
+        client, db_path, "negative-status-verifier@example.com", role="city_admin"
+    )
+    response = client.patch(
+        f"/v1/places/evidence/{evidence['id']}/verify",
+        json={"verification_status": "verified"},
+        headers=_headers(verifier),
+    )
+    assert response.status_code == 200
+    features = client.get(f"/v1/places/{place['id']}/features").json()
+    assert features[0]["status"] == "inaccessible"
