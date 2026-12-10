@@ -32,10 +32,16 @@ class Settings(BaseSettings):
         return value
 
     def check_production_safety(self) -> None:
-        """Üretimde varsayılan sır ile çalışmayı reddet."""
-        if self.environment == "prod" and self.secret_key == DEV_SECRET:
+        """Staging/üretimde zayıf sır ve geniş CORS yapılandırmasını reddet."""
+        if self.environment == "dev":
+            return
+        if self.secret_key == DEV_SECRET or len(self.secret_key) < 32:
             raise RuntimeError(
-                "SECRET_KEY üretimde varsayılan değerde olamaz. Ortam değişkenini ayarlayın."
+                "STAGING/PROD ortamında SECRET_KEY en az 32 karakterlik özel bir değer olmalı."
+            )
+        if not self.cors_origins or "*" in self.cors_origins:
+            raise RuntimeError(
+                "STAGING/PROD ortamında CORS_ORIGINS açıkça izin verilen alan adlarını içermeli."
             )
 
 
