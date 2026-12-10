@@ -456,7 +456,9 @@ def test_public_evidence_and_history_hide_actor_identifiers(client: TestClient, 
     assert "changed_by" not in history[0]
 
 
-def test_negative_accessibility_description_never_becomes_accessible(client: TestClient, db_path) -> None:
+def test_negative_accessibility_description_never_becomes_accessible(
+    client: TestClient, db_path
+) -> None:
     org_token = _org_token(client, db_path, "negative-status-org@example.com")
     place = _create_place(client, org_token)
     feature = client.post(
