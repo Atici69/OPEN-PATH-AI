@@ -28,10 +28,11 @@ Allowed goal values: find_places, plan_route, report_barrier, contact_provider, 
 Allowed barrier_type values: stairs, broken_elevator, broken_ramp, closed_entrance,
 construction, temporary_closure, other, or null.
 Allowed JSON keys only:
-goal, query, origin, destination, profile_id, place_id, latitude, longitude,
-barrier_type, description, provider_reference.
-Coordinates must be numbers explicitly provided by the user. Use null when unknown.
-For nested origin/destination use {"latitude": number, "longitude": number}.
+goal, query, origin_text, destination_text, place_reference, barrier_type,
+description, provider_reference.
+Never output coordinates, database IDs, profile IDs, or tool identifiers.
+Use origin_text, destination_text and place_reference only for literal place names
+or address descriptions stated by the user. Use null when unknown.
 Do not output tool names, consent flags, execution instructions, or extra keys.
 """
 
@@ -94,15 +95,17 @@ def _clarification(intent: AgentIntent) -> str | None:
     if intent.goal == "find_places" and not intent.query:
         return "Hangi tür mekânı veya hangi yeri arıyorsunuz?"
     if intent.goal == "plan_route" and (
-        intent.origin is None or intent.destination is None
+        not intent.origin_text or not intent.destination_text
     ):
         return "Başlangıç ve hedef konumunu paylaşır mısınız?"
+    if intent.goal == "plan_route":
+        return "Başlangıç ve hedefi haritada seçip doğrular mısınız? Metin henüz koordinata çevrilmedi."
     if intent.goal == "report_barrier" and intent.barrier_type is None:
         return "Hangi erişim engelini bildirmek istiyorsunuz?"
-    if intent.goal == "report_barrier" and intent.place_id is None and (
-        intent.latitude is None or intent.longitude is None
-    ):
-        return "Engelin bulunduğu mekânı veya koordinatını belirtir misiniz?"
+    if intent.goal == "report_barrier" and not intent.place_reference:
+        return "Engelin bulunduğu mekânı belirtir misiniz?"
+    if intent.goal == "report_barrier":
+        return "Engelin bulunduğu mekânı haritada seçip doğrular mısınız?"
     if intent.goal == "contact_provider" and not intent.provider_reference:
         return "Hangi hizmet sağlayıcıyla iletişim kurulmasını istiyorsunuz?"
     return None
