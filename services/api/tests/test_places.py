@@ -34,6 +34,9 @@ def _org_token(
     client: TestClient, db_path, email: str, role: str = "org_admin", org_id=None
 ) -> str:
     _register(client, email)
+    if role in {"org_staff", "org_admin"} and org_id is None:
+        slug = email.replace("@", "-").replace(".", "-")
+        org_id = _create_org(db_path, f"Organization {email}", slug)
     _set_role(db_path, email, role, org_id)
     response = client.post("/v1/auth/login", json={"email": email, "password": PASSWORD})
     assert response.status_code == 200, response.text
@@ -484,3 +487,16 @@ def test_public_lists_hide_private_or_inactive_records(client: TestClient, db_pa
     listed = client.get(f"/v1/places/{place['id']}/entrances")
     assert listed.status_code == 200
     assert [item["id"] for item in listed.json()] == [public_entry["id"]]
+
+
+
+def test_org_admin_cannot_manage_unassigned_global_place(client: TestClient, db_path) -> None:
+    city_token = _org_token(client, db_path, "global-city@example.com", role="city_admin")
+    global_place = _create_place(client, city_token)
+    org_token = _org_token(client, db_path, "global-org@example.com")
+    response = client.patch(
+        f"/v1/places/{global_place['id']}",
+        json={"name": "Yetkisiz değişiklik"},
+        headers=_headers(org_token),
+    )
+    assert response.status_code == 403
