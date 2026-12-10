@@ -43,7 +43,7 @@ async def interpret_task(
     if not payload.model_consent_granted:
         raise HTTPException(
             status_code=403,
-            detail="Mesajınızın harici yapay zekâ sağlayıcısına gönderilmesi için açık onay gerekli.",
+            detail=(\n                "Mesajınızın harici yapay zekâ sağlayıcısına gönderilmesi için açık onay gerekli."\n            ),
         )
     try:
         interpretation = await llm.interpret_message(payload.message, payload.locale)
